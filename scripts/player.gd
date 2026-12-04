@@ -27,6 +27,7 @@ var step_t := 0.0
 var yaw := 0.0
 var pitch := -0.42
 var dist := 9.0
+var max_dist := 99.0          # the camera comes in closer indoors
 var arm: SpringArm3D
 var cam: Camera3D
 
@@ -41,7 +42,7 @@ func _ready() -> void:
 	arm = SpringArm3D.new()
 	arm.spring_length = dist
 	arm.position = Vector3(0, 1.6, 0)
-	arm.collision_mask = 1
+	arm.collision_mask = 5   # buildings (1) and porch roofs (4), not water
 	arm.margin = 0.3
 	add_child(arm)
 	arm.add_excluded_object(get_rid())
@@ -125,7 +126,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _apply_cam() -> void:
 	arm.rotation = Vector3(pitch, yaw, 0)
-	arm.spring_length = lerpf(arm.spring_length, dist, 0.2)
+	arm.spring_length = lerpf(arm.spring_length, minf(dist, max_dist), 0.2)
 
 func _physics_process(dt: float) -> void:
 	# the right stick turns the camera
@@ -161,16 +162,17 @@ func _animate(dt: float, speed: float) -> void:
 			cast_t += dt * 2.2
 			swing = sin(clampf(cast_t, 0, 1) * TAU) * 0.9   # back over the shoulder, then forward
 			if cast_t >= 1: cast_t = -1.0
-		arms[1].rotation = Vector3(-1.0 + swing * 0.5, -rod_pull * 0.35, 0)
-		arms[0].rotation = Vector3(-0.9, 0.5, 0)
-		rod_root.rotation = Vector3(1.55 + swing, 0, 0)
+		# (a positive x turn swings an arm forward; the rod's angle is set relative to the arm)
+		arms[1].rotation = Vector3(1.0 + swing * 0.5, -rod_pull * 0.35, 0)
+		arms[0].rotation = Vector3(0.95, -0.55, 0)
+		rod_root.rotation = Vector3(-0.45 + swing, 0, 0)
 		var bend := clampf(rod_bend, 0.0, 1.3)
 		for i in rod_segs.size():
 			if i > 0: rod_segs[i].rotation.x = -bend * (0.25 + 0.15 * i)
 	else:
 		arms[0].rotation = Vector3(-sw * 0.8, 0, 0)
-		arms[1].rotation = Vector3(-0.35, 0, 0)
-		rod_root.rotation = Vector3(1.5, 0, 0)    # carried tip-up
+		arms[1].rotation = Vector3(0.35, 0, 0)
+		rod_root.rotation = Vector3(0.8, 0, 0)    # carried tip-up, a little forward
 		for i in rod_segs.size():
 			if i > 0: rod_segs[i].rotation.x = 0.0
 

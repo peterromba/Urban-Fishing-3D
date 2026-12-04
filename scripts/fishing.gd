@@ -289,6 +289,7 @@ func visible_shadow(s: Dictionary) -> bool: return not s.leaving and not s.hooke
 # ---------- the minigame ----------
 func start_cast(pt = null) -> void:
 	if not near_water(): return
+	if Game.cooler_full(): emit_signal("message", "Cooler's full. Sell at Lou's first."); return
 	state = "power"; t = 0.0
 	var p: Vector2 = _open_water_ahead()
 	if pt != null: p = pt
@@ -742,7 +743,7 @@ func _land() -> void:
 	Game.S.journal[f.n] = { "w": maxf(w, rec.get("w", 0.0)), "spot": spot, "n": rec.get("n", 0) + 1, "legend": f.get("legend", false) }
 	Game.S.caught += 1; Game.S.worth += value
 	emit_signal("landed", { "n": f.n, "w": w, "value": value, "spot": spot, "legend": f.get("legend", false), "junk": f.get("junk", false),
-		"release": f.get("release", false), "note": f.get("note", ""), "record": is_record, "pull": f.pull, "fish": f })
+		"release": f.get("release", false), "note": f.get("note", ""), "mutant": f.get("mutant", false), "record": is_record, "pull": f.pull, "fish": f })
 
 # =====================================================================
 # 3D drawing
@@ -751,7 +752,7 @@ static func w3(p: Vector2, h: float) -> Vector3: return Vector3(p.x * TS, h, p.y
 
 func _build_fx() -> void:
 	var lm := MeshInstance3D.new(); line_mesh = ImmediateMesh.new(); lm.mesh = line_mesh
-	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.vertex_color_use_as_albedo = true
+	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.vertex_color_use_as_albedo = true; mat.vertex_color_is_srgb = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	lm.material_override = mat; lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lm)

@@ -1,14 +1,22 @@
 extends Node3D
-## The prototype: Port Mullet in 3D, you, the fishing, the sky and the HUD.
+## The prototype: Port Mullet in 3D, you, the fishing, the guards, Lou's, the sky and the HUD.
 
 var town: Town3D
+var lous: Lous
 var player: Player
 var fishing: Fishing
 var hud: Hud
+var guards: Guards
+var watch_zone := -1
+var watch_seen := {}
+var prev_zone := 0
+var prev_pos := Vector2.ZERO
 var sun: DirectionalLight3D
 var env: Environment
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: ShaderMaterial
 var night_t := 0.0
+var reset_t := 0.0     # F10 pressed once: press again within 3 seconds to start over
+var catch_c := {}      # the fish on the catch card, waiting to go in the cooler or back
 
 ## Where you start: on the lawn in front of home, looking at Maple Park Pond.
 const START := Vector2(10.0, 11.2)
@@ -16,35 +24,108 @@ const START := Vector2(10.0, 11.2)
 func _ready() -> void:
 	_sky()
 	town = Town3D.new(); add_child(town); town.build()
+	lous = Lous.new(); add_child(lous); lous.build(town)
 	player = Player.new(); add_child(player)
 	player.set_tile_pos(START)
 	fishing = Fishing.new(); fishing.player = player; add_child(fishing)
 	fishing.message.connect(func(t): hud.say(t))
 	fishing.landed.connect(_on_landed)
-	hud = Hud.new(); hud.fishing = fishing; add_child(hud)
-	hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast.")
+	guards = Guards.new(); guards.player = player; guards.fishing = fishing; add_child(guards); guards.setup()
+	guards.busted.connect(_busted)
+	hud = Hud.new(); hud.fishing = fishing; hud.lous = lous; hud.guards = guards; add_child(hud)
+	hud.shop.closed.connect(_save)
+	if Game.S.has("x"):
+		# carry on where you left off
+		player.set_tile_pos(Vector2(Game.S.x, Game.S.y)); player.face = Game.S.face; player.yaw = -player.face + PI / 2 + PI
+		hud.say("Welcome back. Day %d, %s in your pocket and %d in the cooler." % [Game.S.day, Game.money(Game.S.cash), Game.S.cooler.size()])
+	else:
+		hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast. Sell your catch at Lou's Bait & Tackle, southeast of the pond.")
+	Game.new_day.connect(_on_new_day)
+	if Game.cur_order() == null: Game.new_order()
+	elif Story.early() and not Game.S.order.done and not Game.order_easy(Game.cur_order()): Game.new_order()
+	prev_zone = Guards.zone_at(player.tile_pos()); prev_pos = player.tile_pos(); watch_zone = prev_zone
 	_apply_time(0.0)
+
+func _on_new_day() -> void:
+	Game.new_order()
+	for w in guards.watchers: w.alert = 0.0
+
+## Caught on private ground: a fine that goes up each time, and you're walked back out. Your cooler is safe.
+func _busted(w: Dictionary) -> void:
+	Sound.play("whistle", 0.0, 0.0)
+	fishing.cancel(); hud.close_card(); catch_c = {}
+	var z := int(w.zone)
+	var off: Dictionary = Game.S.offenses
+	off[str(z)] = int(off.get(str(z), 0)) + 1
+	var n: int = off[str(z)]
+	var fine := 10 + 10 * n
+	var paid := mini(int(Game.S.cash), fine)
+	Game.S.cash -= paid; Game.S.stats.busts += 1
+	player.set_tile_pos(guards.exits.get(z, player.tile_pos()))
+	prev_zone = Guards.zone_at(player.tile_pos()); prev_pos = player.tile_pos(); watch_zone = prev_zone
+	_save()
+	var zn: String = guards.znames.get(z, "private property")
+	hud.shop.show_page([["h3", "Busted at " + zn], ["h2", w.who + " spotted you"], ["quote", w.caught],
+		["p", ("You paid a %s fine" % Game.money(fine) if paid >= fine else "You paid what you had, %s, and got a stern look" % Game.money(paid) if paid > 0 else "You were broke, so they let you off with a warning") + " and got walked back out. Your cooler is safe."],
+		["sub", "Offense #%d here. Fines go up each time. Try hiding in bushes, waiting for patrols to turn, or a disguise from Lou's." % n]], "Walk it off")
+
+## Walking into a guarded place: Lou's sneaking lesson the first time, then a line about who's watching and when.
+func _watch_hint() -> void:
+	var z := Guards.zone_at(player.tile_pos())
+	if z == watch_zone: return
+	watch_zone = z
+	var note := Story.watch_note(z)
+	if note == "": return
+	if z in Story.GUARDED_ZONES and not Game.S.sneak_lesson and fishing.state == "idle":
+		Game.S.sneak_lesson = true; Game.save_game()
+		hud.shop.show_page(Story.sneak_lesson(z), "Got it"); return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(watch_seen.get(z, -999.0)) < 90.0: return
+	watch_seen[z] = now
+	hud.say(note, 7.0)
+
+## Sunsplash Jungle: $8 admission from 9 to 6, and staff sweep the park at closing. The restroom is a good place to wait.
+func _park() -> void:
+	var pp := player.tile_pos()
+	var z := Guards.zone_at(pp)
+	var h := Game.hour()
+	if z == 5 and prev_zone != 5 and h >= 9 and h < 18 and int(Game.S.park_day) != int(Game.S.day):
+		if Game.S.cash >= 8: Game.S.cash -= 8; Game.S.park_day = Game.S.day; hud.say("Paid $8 admission. The park closes at 6 PM.")
+		else: player.set_tile_pos(prev_pos); hud.say("Admission is $8. Come back with cash."); pp = prev_pos; z = prev_zone
+	if h >= 18 and h < 18.4 and z == 5 and int(Game.S.swept_day) != int(Game.S.day):
+		Game.S.swept_day = Game.S.day
+		if Town.t_at(floori(pp.x), floori(pp.y)) == Town.T.HIDE: hud.say("Footsteps outside the restroom… then the lights go off.")
+		else:
+			fishing.cancel(); hud.close_card(); catch_c = {}
+			player.set_tile_pos(guards.exits[5]); pp = guards.exits[5]; z = 0
+			hud.shop.show_page([["h3", "Sunsplash Jungle Park · 6:00 PM"], ["h2", "\"The park is now closed!\""], ["quote", "A cheerful teen in a safari hat walks you to the exit and wishes you a jungle-tastic evening."],
+				["sub", "Staff sweep the whole park at closing. They don't check the restroom."]], "Rats")
+	prev_zone = z; prev_pos = pp
 
 func _sky() -> void:
 	var we := WorldEnvironment.new()
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new(); sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("#3f8fd6"); sky_mat.sky_horizon_color = Color("#bfe0f2")
-	sky_mat.ground_horizon_color = Color("#bfe0f2"); sky_mat.ground_bottom_color = Color("#5c7a6a")
+	var sky := Sky.new(); sky_mat = ShaderMaterial.new()
+	sky_mat.shader = load("res://scripts/sky.gdshader")
 	sky.sky_material = sky_mat; env.sky = sky
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = Color("#d8d2c4"); env.ambient_light_sky_contribution = 0.45
 	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true; env.glow_intensity = 0.5; env.glow_hdr_threshold = 1.2
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 1.0; env.tonemap_white = 6.0
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.05
+	env.glow_enabled = true; env.glow_intensity = 0.45; env.glow_hdr_threshold = 1.6; env.glow_bloom = 0.05
 	env.fog_enabled = true; env.fog_light_color = Color("#cfe6f2"); env.fog_density = 0.0009; env.fog_aerial_perspective = 0.15; env.fog_sky_affect = 0.3
-	env.ssao_enabled = true; env.ssao_radius = 1.5; env.ssao_intensity = 1.2
+	env.ssao_enabled = true; env.ssao_radius = 1.2; env.ssao_intensity = 1.6
+	env.ssil_enabled = true; env.ssil_intensity = 0.6
 	we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 90.0
 	sun.light_angular_distance = 0.6
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_blur = 1.2
 	add_child(sun)
 
 ## The sun crosses the sky with the game clock; at night a dim blue moon and the street lamps take over.
@@ -58,52 +139,113 @@ func _apply_time(dt: float) -> void:
 		elev = 0.9; az = 0.6                                   # the moon, high up
 	sun.rotation = Vector3(-elev, az + PI, 0)
 	var warm := clampf(1.0 - absf(day_u - 0.5) * 2.0, 0.0, 1.0)
-	sun.light_color = Color(1.0, 0.72, 0.5).lerp(Color(1.0, 0.97, 0.9), warm).lerp(Color(0.55, 0.65, 0.9), dk)
-	sun.light_energy = lerpf(1.6, 0.18, dk)
-	sky_mat.sky_top_color = Color("#3f8fd6").lerp(Color("#0b1630"), dk)
-	sky_mat.sky_horizon_color = Color("#bfe0f2").lerp(Color("#f2a46b"), (1.0 - warm) * (1.0 - dk) * 0.6).lerp(Color("#1c2a48"), dk)
-	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
-	env.ambient_light_energy = lerpf(0.55, 0.22, dk)
-	env.fog_light_color = Color("#cfe6f2").lerp(Color("#1a2238"), dk)
+	sun.light_color = Color(1.0, 0.68, 0.45).lerp(Color(1.0, 0.96, 0.88), warm).lerp(Color(0.5, 0.6, 0.95), dk)
+	sun.light_energy = lerpf(1.35, 0.12, dk)
+	# the sky: blue by day, sunset colours low down at dawn and dusk, deep navy with stars at night
+	var dusk := (1.0 - warm) * (1.0 - dk)
+	sky_mat.set_shader_parameter("top_col", Color("#3a86d4").lerp(Color("#3d5a8f"), dusk * 0.5).lerp(Color("#050b1c"), dk))
+	sky_mat.set_shader_parameter("horizon_col", Color("#bfe0f2").lerp(Color("#f0a070"), dusk * 0.7).lerp(Color("#14203c"), dk))
+	sky_mat.set_shader_parameter("glow_col", Color("#ffd9a0").lerp(Color("#ff8a4a"), dusk))
+	sky_mat.set_shader_parameter("night", dk)
+	# at night the light mostly comes from the lamps and windows, so the ambient goes right down
+	env.ambient_light_energy = lerpf(0.42, 0.12, dk)
+	env.ambient_light_sky_contribution = lerpf(0.5, 0.8, dk)
+	env.fog_light_color = Color("#cfe6f2").lerp(Color("#0c1428"), dk)
+	env.tonemap_exposure = lerpf(0.95, 1.3, dk)
 	night_t -= dt
 	if night_t <= 0:
 		night_t = 0.5
 		town.update_night(Game.darkness(), player.global_position if player else Vector3.ZERO)
 		town.water_mat.set_shader_parameter("night", dk)
 
+## Saves the game, with where you're standing (only when you're not mid-cast, so you never load up
+## holding a fish that isn't there).
+func _save() -> void:
+	if fishing.state == "idle" and not hud.card_open():
+		var p := player.tile_pos()
+		Game.S.x = p.x; Game.S.y = p.y; Game.S.face = player.face
+	Game.save_game()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: _save()
+
+## F10 twice: a new game.
+func _new_game() -> void:
+	if reset_t <= 0.0:
+		reset_t = 3.0; hud.say("Press F10 again to start a new game. Your money, gear, cooler and journal go back to the start.")
+		return
+	reset_t = 0.0
+	fishing.cancel(); hud.close_card(); catch_c = {}
+	Game.reset()
+	player.set_tile_pos(START); player.face = PI / 2; player.yaw = -player.face + PI / 2 + PI
+	hud.say("A new game. Day 1, $30 and a rod. Maple Park Pond is right in front of you.")
+
 func _on_landed(c: Dictionary) -> void:
+	catch_c = c
+	Story.on_catch(c)
 	hud.show_catch(c)
 
+## The catch card's choice: into the cooler to sell at Lou's, or back in the water.
+func _keep_catch() -> void:
+	var c := catch_c
+	hud.close_card(); catch_c = {}
+	if c.is_empty(): return
+	if c.release or Game.cooler_full(): _let_go(c); return
+	Game.S.cooler.append({ "n": c.n, "w": c.w, "value": c.value, "spot": c.spot, "legend": c.legend, "junk": c.junk })
+	hud.say("Into the cooler. Lou pays %s for it." % Game.money(c.value) if not Game.cooler_full() else "Into the cooler. That's it full: sell at Lou's.")
+	_save()
+func _let_go(c: Dictionary) -> void:
+	hud.close_card(); catch_c = {}
+	if not c.is_empty(): hud.say("You let the %s go." % String(c.n).to_lower() if not c.junk else "You toss it back.")
+
 func _unhandled_input(e: InputEvent) -> void:
+	if hud.shop.visible: return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if e.is_action_pressed("pause"):
-		if hud.card_open(): hud.close_card()
+		if hud.card_open(): _keep_catch()
 		else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if e.is_action_pressed("fullscreen"):
 		var w := get_window()
 		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 	if e.is_action_pressed("help"): hud.toggle_help()
+	if e.is_action_pressed("new_game"): _new_game()
 	if e.is_action_pressed("journal"): hud.toggle_journal()
 
 func _process(dt: float) -> void:
 	_apply_time(dt)
 	var f := fishing
+	lous.update(dt, player.global_position)
+	reset_t -= dt
+	Game.save_t += dt
+	if Game.save_t >= 30.0 and f.state == "idle" and not hud.card_open(): _save()
+	# inside Lou's the camera stays close, under the ceiling
+	player.max_dist = 4.5 if lous.inside(player.tile_pos()) else 99.0
+	if not hud.shop.visible and not hud.card_open():
+		guards.update(dt)
+		_watch_hint()
+		_park()
+	if hud.shop.visible:
+		player.locked = true
+		f.update(dt)
+		return
 	if hud.card_open():
 		player.locked = true
-		if Input.is_action_just_pressed("action") or Input.is_action_just_pressed("cancel"): hud.close_card()
+		if Input.is_action_just_pressed("action"): _keep_catch()
+		elif Input.is_action_just_pressed("cancel"): _let_go(catch_c)
 		f.update(dt)
 		return
 	if Input.is_action_just_pressed("action"):
 		if f.state == "idle":
-			if f.near_water(): f.start_cast()
+			if lous.at_counter(player.tile_pos()): hud.shop.open()
+			elif f.near_water(): f.start_cast()
 			else: hud.say("Walk up to the water's edge to cast.")
 		else: f.action_down()
 	if Input.is_action_just_released("action"): f.action_up()
 	if Input.is_action_just_pressed("cancel") and f.state != "idle":
 		f.cancel(); hud.say("You reel your line in.")
 	if Input.is_action_just_pressed("bait") and f.state == "idle":
-		Game.next_bait(); hud.say("Bait: %s" % Game.bait_name())
+		Game.next_bait(); hud.say("Bait: %s" % Game.bait_name() + ("  (Lou sells more)" if Game.bait_list().size() == 1 else ""))
 	# the arrows: steer the marker while aiming, twitch while waiting, pull in the fight
 	var input := Input.get_vector("left", "right", "up", "down")
 	f.steer = Vector2.ZERO

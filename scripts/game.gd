@@ -1,6 +1,6 @@
 extends Node
 ## Autoload "Game": the fishing data from the 2D game, the clock, what you've caught, and the controls.
-## Trimmed down from the 2D game's game.gd: there's no shop, story or saving in this prototype yet.
+## Trimmed down from the 2D game's game.gd: money, the cooler and Lou's gear are in, but no story or saving yet.
 
 const MINUTES_PER_SECOND := 4.0       # one game hour every 15 seconds, as in the 2D game
 const TS := 2.0                       # one 2D tile is 2 m across in 3D
@@ -10,13 +10,23 @@ var baits: Array = []
 var baitpref := {}
 var rods: Array = []
 var fish_models := {}  # fish name -> "fish/bass" etc. under res://models/
+signal new_day
+var orders: Array = []  # Lou's daily orders (the 2D game's orders.json)
+var gear: Array = []   # what Lou sells: rods, baits and the bigger cooler (from the 2D game's gear.json)
 
 ## The game state. The same keys the 2D game uses where they matter for fishing.
-var S := {
-	"day": 1, "min": 6 * 60 + 30.0, "bait": "worms", "rod": 0,
-	"journal": {},     # fish name -> { w, n, spot, legend }
-	"caught": 0, "worth": 0,
-}
+var S := fresh()
+## The test scenes (tools/shots.tscn) start fresh and save to their own file, so they never touch yours.
+var testing := "res://tools/shots.tscn" in OS.get_cmdline_args()
+var save_t := 0.0
+
+static func fresh() -> Dictionary:
+	return {
+		"day": 1, "min": 6 * 60 + 30.0, "bait": "worms", "rod": 0,
+		"cash": 30, "gear": {}, "cooler": [], "cooler_cap": 5,   # as you start in the 2D game
+		"journal": {},     # fish name -> { w, n, spot, legend }
+		"caught": 0, "worth": 0, "bait_tip": false,
+	}.merged(Story.fresh_state())
 
 func _ready() -> void:
 	var sp: Dictionary = _load_json("res://data/spots.json")
@@ -25,14 +35,56 @@ func _ready() -> void:
 	baitpref = _load_json("res://data/baitpref.json")
 	rods = _load_json("res://data/rod.json")
 	fish_models = _load_json("res://data/fish_models.json")
+	gear = _load_json("res://data/gear.json")
+	orders = _load_json("res://data/orders.json")
 	_setup_inputs()
+	if not testing: load_game()
+
+# ---------- saving ----------
+## One save, in Godot's user folder (on Windows, %APPDATA%/Godot/app_userdata/Urban Fishing 3D).
+## It's written when you put a fish in the cooler, buy or sell at Lou's, every 30 seconds, and when you quit.
+func save_path() -> String: return "user://save-test.json" if testing else "user://save.json"
+func has_save() -> bool: return FileAccess.file_exists(save_path())
+
+func save_game() -> void:
+	var f := FileAccess.open(save_path(), FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(S, "", false)); save_t = 0.0
+
+func load_game() -> void:
+	S = fresh()
+	if not has_save(): return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path()))
+	if not d is Dictionary: return
+	for k in d:
+		# one level deep for the story and stats, so older saves pick up new fields
+		if S.has(k) and S[k] is Dictionary and d[k] is Dictionary and k in ["saga", "stats"]: S[k].merge(d[k], true)
+		else: S[k] = d[k]
+	# JSON brings every number back as a float; keep the counters whole
+	for k in ["day", "cash", "cooler_cap", "rod", "caught", "worth"]: S[k] = int(S[k])
+	S.min = float(S.min)
+	for k in ["ch", "paid_ch", "left", "fin_day"]: S.saga[k] = int(S.saga[k])
+	for k in S.stats: S.stats[k] = int(S.stats[k])
+	for k in ["park_day", "swept_day"]: S[k] = int(S[k])
+	for k in S.offenses: S.offenses[k] = int(S.offenses[k])
+	if not S.order.is_empty(): S.order.day = int(S.order.day); S.order.i = int(S.order.i)
+	for c in S.cooler:
+		c.spot = int(c.spot); c.value = int(c.value)
+	for n in S.journal: S.journal[n].n = int(S.journal[n].n); S.journal[n].spot = int(S.journal[n].spot)
+	# a bait you don't own any more (or a save from an older version) goes back to worms
+	if not bait_list().any(func(b): return b.id == S.bait): S.bait = "worms"
+
+## Starts over: a fresh game, saved straight away.
+func reset() -> void:
+	S = fresh(); save_game()
 
 func _load_json(path: String) -> Variant:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 func _process(dt: float) -> void:
 	S.min += dt * MINUTES_PER_SECOND
-	if S.min >= 1440.0 * S.day: S.day += 1
+	if S.min >= 1440.0 * S.day:
+		S.day += 1
+		new_day.emit()
 
 # ---------- the clock (as in the 2D game) ----------
 func hour() -> float: return fmod(S.min / 60.0, 24.0)
@@ -53,15 +105,16 @@ func clock_text() -> String:
 	return "%d:%02d %s" % [12 if h % 12 == 0 else h % 12, m, "AM" if h < 12 else "PM"]
 
 # ---------- rod and bait ----------
-## The rod in your hands: { t, r, hook, name, lvl }. Only the garage-sale rod for now.
+## The rod in your hands: { t, r, hook, name, lvl }. The garage-sale rod until you buy a better one at Lou's.
 func rod() -> Dictionary:
 	var lv := int(S.rod)
 	var d: Dictionary = rods[lv]
 	return { "t": float(d.t), "r": float(d.r), "hook": lv * 0.1, "name": d.name, "lvl": lv }
 func rod_level() -> int: return int(S.rod)
 
-## The shop baits (no home-made lures in the prototype). B cycles through them for free.
-func bait_list() -> Array: return baits.filter(func(b): return not b.get("craft", false))
+## The baits you own: worms, plus whatever you've bought at Lou's (no home-made lures in the prototype).
+## B cycles through them. Baits never run out, as in the 2D game.
+func bait_list() -> Array: return baits.filter(func(b): return not b.get("craft", false) and (not b.has("gear") or S.gear.has(b.gear)))
 func bait_name() -> String:
 	for b in baits:
 		if b.id == S.bait: return b.n
@@ -87,7 +140,7 @@ func _setup_inputs() -> void:
 	var keys := {
 		"up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 		"action": [KEY_F, KEY_SPACE], "cancel": [KEY_BACKSPACE], "bait": [KEY_B], "run": [KEY_SHIFT],
-		"help": [KEY_H], "journal": [KEY_J], "pause": [KEY_ESCAPE], "fullscreen": [KEY_F11],
+		"help": [KEY_H], "journal": [KEY_J], "pause": [KEY_ESCAPE], "fullscreen": [KEY_F11], "new_game": [KEY_F10],
 	}
 	var pads := {
 		"action": [JOY_BUTTON_A], "cancel": [JOY_BUTTON_B], "bait": [JOY_BUTTON_X], "journal": [JOY_BUTTON_BACK],
@@ -108,3 +161,88 @@ func _setup_inputs() -> void:
 	var rt := InputEventJoypadMotion.new(); rt.axis = JOY_AXIS_TRIGGER_RIGHT; rt.axis_value = 1.0; InputMap.action_add_event("action", rt)
 
 func money(n: float) -> String: return "$%d" % int(round(n))
+
+# ---------- the cooler and Lou's ----------
+const COOLER_MAX := 20
+func cooler_full() -> bool: return S.cooler.size() >= int(S.cooler_cap)
+
+## Buys something from Lou: a rod goes straight in your hands, a bait goes on your hook.
+func buy(g: Dictionary) -> bool:
+	var price: int = int(g.price)
+	if S.cash < price or owns(g) or locked(g): return false
+	S.cash -= price
+	if g.id == "cooler": S.cooler_cap = mini(COOLER_MAX, int(S.cooler_cap) + 5)
+	else: S.gear[g.id] = 1
+	if g.has("rod"): S.rod = maxi(int(S.rod), int(g.rod))
+	for b in baits:
+		if b.get("gear", "") == g.id: S.bait = b.id
+	return true
+func owns(g: Dictionary) -> bool: return int(S.cooler_cap) >= COOLER_MAX if g.id == "cooler" else S.gear.has(g.id)
+func locked(g: Dictionary) -> bool: return g.get("req") != null and not S.gear.has(g.req)
+
+## Sells one thing from the cooler, or everything. Returns what Lou paid.
+func sell(c: Dictionary) -> int:
+	if not S.cooler.has(c): return 0
+	S.cooler.erase(c); S.cash += int(c.value)
+	return int(c.value)
+func sell_all() -> int:
+	var total := 0
+	for c in S.cooler: total += int(c.value)
+	S.cooler.clear(); S.cash += total
+	return total
+
+# ---------- Lou's daily order (as in the 2D game) ----------
+func cur_order() -> Variant:
+	if S.order.is_empty() or int(S.order.day) != int(S.day): return null
+	return orders[int(S.order.i)]
+func new_order() -> void:
+	var pool := []
+	for i in orders.size():
+		var o: Dictionary = orders[i]
+		var need: String = o.get("need", "")
+		if (need == "" or need == "downtown" or S.gear.has(need)) and order_possible(o): pool.append(i)
+	if pool.is_empty(): pool = [0]
+	# while you're still learning, Lou only asks for things you can catch with what you start with
+	if Story.early():
+		var easy := pool.filter(func(i): return order_easy(orders[i]))
+		if not easy.is_empty(): pool = easy
+	S.order = { "day": S.day, "i": pool.pick_random(), "done": false }
+## True if a common fish on the easy public water fills the order in daylight, on worms or bread.
+func order_easy(o: Dictionary) -> bool:
+	for sid in spots:
+		if not Story.spot_easy(sid): continue
+		for f in spots[sid].fish:
+			if f.get("legend", false) or f.get("release", false) or float(f.r) < 10: continue
+			if f.has("t") and not ("day" in f.t): continue
+			var pref: Variant = baitpref.get(f.n)
+			if pref != null and not ("worms" in pref or "bread" in pref): continue
+			if order_match(o, { "n": f.n, "junk": f.get("junk", false), "w": float(f.w[1]) * 0.8, "spot": sid }): return true
+	return false
+## True if some fish somewhere in town could fill the order.
+func order_possible(o: Dictionary) -> bool:
+	for sid in spots:
+		for f in spots[sid].fish:
+			if order_match(o, { "n": f.n, "junk": f.get("junk", false), "w": 9999.0, "spot": sid }): return true
+	return false
+func order_match(o: Dictionary, c: Dictionary) -> bool:
+	var m: Dictionary = o.match
+	if m.has("name") and c.n != m.name: return false
+	if m.has("has") and not (m.has in c.n): return false
+	if m.has("minw") and (c.junk or c.w < m.minw): return false
+	if m.has("spot") and int(c.spot) != int(m.spot): return false
+	if m.get("nojunk", false) and c.junk: return false
+	return true
+func order_matches() -> Array:
+	var o = cur_order()
+	if o == null: return []
+	return S.cooler.filter(func(c): return order_match(o, c))
+## Hands Lou the cheapest fish that fill today's order. Returns what he paid, or 0.
+func fill_order() -> int:
+	var o = cur_order()
+	if o == null or S.order.done: return 0
+	var m := order_matches()
+	m.sort_custom(func(a, b): return a.value < b.value)
+	if m.size() < o.count: return 0
+	for c in m.slice(0, int(o.count)): S.cooler.erase(c)
+	S.cash += int(o.pay); S.order.done = true; S.stats.orders += 1
+	return int(o.pay)
