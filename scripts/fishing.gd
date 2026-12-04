@@ -542,6 +542,9 @@ func update(dt: float) -> void:
 	slide *= pow(0.0005, dt)
 	twitch_tilt = move_toward(twitch_tilt, 0.0, dt * 3.0)
 	player.fishing_pose = state != "idle"
+	player.rod_state = state
+	player.reeling = holding and state in ["wait", "reel"]
+	player.cast_power = power if state == "power" else 0.0
 	player.rod_pull = pull if state == "reel" else 0
 	player.rod_bend = clampf(tension, 0.0, 1.2) if state == "reel" else 0.9 + sin(t * 18.0) * 0.12 if state == "lift" else (0.25 if state == "bite" or state == "fake" else 0.0)
 	match state:
