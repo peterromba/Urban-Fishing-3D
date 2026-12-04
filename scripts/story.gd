@@ -163,7 +163,7 @@ static func all_fish() -> Array:
 	return out
 static func species_got() -> int: return all_fish().filter(func(f): return not f.get("junk", false) and Game.S.journal.has(f.n)).size()
 static func early() -> bool: return species_got() < SPECIES_EARLY or int(Game.S.stats.orders) < 1
-static func spot_easy(sid: int) -> bool: return sid in EASY
+static func spot_easy(sid: int) -> bool: return sid in EASY or (sid == 8 and Game.S.gear.has("prybar"))
 
 ## The "who's watching" line for walking into a zone right now, or "".
 static func watch_note(z: int) -> String:

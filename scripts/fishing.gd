@@ -3,7 +3,8 @@ extends Node3D
 ## Fish shadows swimming in every body of water, and the whole fishing minigame: aim and cast, wait and
 ## twitch, nibble, bite, and the reel fight. The rules are the 2D game's fishing.gd, ported as closely
 ## as possible and still worked out in 2D tile units on the water's surface; only the drawing is new.
-## Left out for now: manholes, the king tide, bridge shade, home-made lures and the cooler limit.
+## Manholes are in too: pry a cover up with Lou's pry bar and fish the sewer from the street.
+## Left out for now: the king tide, bridge shade and home-made lures.
 
 signal landed(c: Dictionary)
 signal message(text: String)
@@ -89,6 +90,13 @@ var shadow_mesh: ArrayMesh
 var shadow_mat: StandardMaterial3D
 var legend_mat: StandardMaterial3D
 var wake_t := 0.0
+var shade_labels := {}           # polarized sunglasses: shadow -> its name tag
+
+# manholes: every cover in the street can be pried up and fished with Lou's pry bar
+var manholes: Array = []         # tile centres
+var manhole := -1                # the manhole being fished, or -1
+const MANHOLE_TRIES := 3
+var hole: Node3D                 # the open hole and its cover slid aside
 
 func _ready() -> void:
 	for y in Town.MH:
@@ -98,9 +106,70 @@ func _ready() -> void:
 				var r: int = Town.region[i]
 				if not regtiles.has(r): regtiles[r] = []
 				regtiles[r].append(Vector2i(x, y))
+			if is_manhole_tile(x, y): manholes.append(Vector2(x + 0.5, y + 0.5))
 	_build_fx()
+	_build_manholes()
 
 func ppos() -> Vector2: return player.tile_pos()
+
+# ---------- manholes (from the 2D game) ----------
+## The same test the 2D street art uses to draw a manhole cover.
+static func is_manhole_tile(x: int, y: int) -> bool:
+	if Town.tile[Town.idx(x, y)] != Town.T.ROAD or Town.in_bridge(x, y): return false
+	var h := Town.hash2(x, y)
+	return h > 0.4 and h < 0.406
+
+## The manhole you're standing at, or -1.
+func manhole_near() -> int:
+	if player.in_boat(): return -1
+	for i in manholes.size():
+		var m: Vector2 = manholes[i]
+		if m.distance_to(ppos()) < 1.25: return i
+	return -1
+
+func start_manhole(i: int) -> void:
+	if not Game.S.gear.has("prybar"): emit_signal("message", "The cover's too heavy to lift by hand. Lou sells a pry bar for $15."); return
+	if Game.cooler_full(): emit_signal("message", "Cooler's full. Sell at Lou's first."); return
+	if not (Game.S.get("mh") is Dictionary): Game.S.mh = {}
+	var r: Dictionary = Game.S.mh.get(str(i), {})
+	if not r.is_empty() and int(r.day) == int(Game.S.day) and int(r.n) >= MANHOLE_TRIES:
+		emit_signal("message", "Nothing else down this one today. Try another manhole."); return
+	manhole = i; bob = manholes[i]; spot = 8; state = "wait"; t = 0.0; wait_t = 0.0; quiet = true; target = null; blind = false; twitch = 0.0; hold_t = 0.0
+	since_tw = 99.0; hops = 0; flutter = 0.0
+	bite_at = randf_range(2.5, 7.0); splash = 0.35; splash_big = false
+	player.face = (bob - ppos()).angle()
+	Sound.play("clunk", -4.0); Sound.play("cast", -4.0)
+	emit_signal("message", "You pry up the cover and drop a line into the dark.")
+
+var bite_at := 0.0
+func _manhole_wait(dt: float) -> void:
+	t += dt; twitch -= dt
+	if holding:
+		hold_t += dt
+		if hold_t > 0.5: state = "idle"; holding = false; emit_signal("message", "You pull your line back up."); return
+	else: hold_t = 0.0
+	if t >= bite_at - (1.5 if twitch > 0 else 0.0):
+		var f = pick_fish(8, func(_x): return true)
+		if f == null: return
+		fish = f; fw = fish_weight(f); blind = true; state = "nibble"; t = 0.0; nib = randf_range(0.3, 1.0); Sound.play("nibble")
+		var r: Dictionary = Game.S.mh.get(str(manhole), {})
+		Game.S.mh[str(manhole)] = { "day": Game.S.day, "n": (int(r.n) if not r.is_empty() and int(r.day) == int(Game.S.day) else 0) + 1 }
+
+## Iron covers in the street, and the open hole with its cover slid aside when you're fishing one.
+func _build_manholes() -> void:
+	var cm := CylinderMesh.new(); cm.top_radius = 0.38; cm.bottom_radius = 0.38; cm.height = 0.03; cm.radial_segments = 20
+	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#3e3f41"); mat.metallic = 0.4; mat.roughness = 0.55
+	cm.material = mat
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = cm; mm.instance_count = manholes.size()
+	for i in manholes.size(): mm.set_instance_transform(i, Transform3D(Basis(), w3(manholes[i], 0.015)))
+	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	hole = Node3D.new(); hole.visible = false; add_child(hole)
+	var hm := CylinderMesh.new(); hm.top_radius = 0.36; hm.bottom_radius = 0.36; hm.height = 0.02
+	var hmat := StandardMaterial3D.new(); hmat.albedo_color = Color("#050505"); hmat.roughness = 1.0
+	hm.material = hmat
+	var h := MeshInstance3D.new(); h.mesh = hm; h.position.y = 0.035; hole.add_child(h)
+	var cv := MeshInstance3D.new(); cv.mesh = cm; cv.position = Vector3(0.7, 0.04, 0.2); hole.add_child(cv)
 func is_water(p: Vector2) -> bool: return Town.is_water_t(Town.t_at(floori(p.x), floori(p.y)))
 func region_at(p: Vector2) -> int:
 	var x := floori(p.x)
@@ -387,7 +456,7 @@ func drop_target(wary: float) -> void:
 	target = null
 
 func cancel() -> void:
-	drop_target(0); state = "idle"; holding = false; fish = null
+	drop_target(0); state = "idle"; holding = false; fish = null; manhole = -1
 
 func action_down() -> void:
 	match state:
@@ -424,6 +493,7 @@ func action_down() -> void:
 			# the fish swings across your view: +perp is right on screen, so the arrows pull the way they say
 			perp = Vector2(-sin(a), cos(a))
 			if perp.dot(player.cam_right()) < 0: perp = -perp
+			if manhole >= 0: shore = bob0; perp = Vector2.ZERO
 			if target != null: target.hooked = true
 		"reel": holding = true
 
@@ -449,6 +519,7 @@ func twitch_side(dir: int) -> void:
 	twitch_tilt = -dir
 	_worked()
 	Sound.play("twitch", -2.0, 0.12)
+	if manhole >= 0: return
 	var r: float = bob.distance_to(ppos()) - TWITCH_PULL
 	var straight: Vector2 = ppos() + (bob - ppos()).normalized() * r
 	var side: Vector2 = bob + player.cam_right() * dir * 0.42
@@ -478,6 +549,7 @@ func update(dt: float) -> void:
 			t += dt; power = (sin(t * 2.6 - PI / 2) + 1) / 2
 			set_mark(tgt.pos + steer.normalized() * MARK_SPEED * dt if steer != Vector2.ZERO else tgt.pos)
 			green = clampf((tgt.pos.distance_to(ppos()) - MINR) / (reach() - MINR), 0, 1)
+		"wait" when manhole >= 0: _manhole_wait(dt)
 		"wait":
 			t += dt; wait_t += dt; twitch -= dt; since_tw += dt; flutter -= dt
 			if since_tw > 2.2: hops = 0
@@ -587,7 +659,7 @@ func update(dt: float) -> void:
 			tension = maxf(0.0, tension)
 			var k := clampf(progress, 0, 1) * 0.85
 			bob = bob0 + (shore - bob0) * k + perp * ang * 1.6
-			if not is_water(bob):
+			if manhole < 0 and not is_water(bob):
 				# in 3D the bank is a hard edge: keep the fish in the water, just short of it
 				bob = _nearest_water(bob)
 			if target != null:
@@ -622,7 +694,7 @@ func update(dt: float) -> void:
 					state = "reel"; progress = 0.82; tension = minf(1.0, tension + 0.15); run_t = 0.0; Sound.play(fish_splash(fw), -2.0, 0.1)
 					emit_signal("message", "It slipped back in! Reel it close and lift it.")
 	Sound.set_reeling(state == "reel" and holding)
-	if state == "idle": bob = null; slide = Vector2.ZERO
+	if state == "idle": bob = null; slide = Vector2.ZERO; manhole = -1
 	_draw_3d(dt)
 
 func _nearest_water(p: Vector2) -> Vector2:
@@ -855,6 +927,7 @@ func _draw_3d(dt: float) -> void:
 		var al: float = 0.9 * s.fade * (0.65 if dk > 0.3 else 1.0)
 		if s.fish.get("legend", false): al = minf(0.95, al * 1.1)
 		(n.material_override as StandardMaterial3D).albedo_color.a = al
+	_shade_tags(dk)
 	# the wake of a fish coming for the bait
 	wake_t -= dt
 	if wake_t <= 0 and target != null and state == "wait" and bob != null:
@@ -881,6 +954,8 @@ func _draw_3d(dt: float) -> void:
 		_draw_aim(now)
 	if have: fx_mesh.surface_end()
 	bobber.visible = state != "idle" and state != "power" and bob != null and not (state in ["reel", "lift"])
+	hole.visible = manhole >= 0 and state != "idle"
+	if hole.visible: hole.position = w3(manholes[manhole], 0.0)
 	bang.visible = false
 	if state == "idle" or state == "power" or bob == null:
 		_set_hooked(null); return
@@ -931,6 +1006,26 @@ func _draw_3d(dt: float) -> void:
 		pts.append(r.lerp(ctrl, u).lerp(ctrl.lerp(end, u), u))
 	_ribbon(line_mesh, pts, 0.012, lc, cam)
 	line_mesh.surface_end()
+
+## Polarized sunglasses (from the marina): in daylight the shadows near you have their names over them.
+func _shade_tags(dk: float) -> void:
+	var on: bool = Game.S.gear.has("shades") and dk < 0.2
+	var pp := ppos()
+	var keep := {}
+	if on:
+		for s in shadows:
+			if not visible_shadow(s) or s.pos.distance_to(pp) > 9.0: continue
+			var l: Label3D = shade_labels.get(s.node)
+			if l == null:
+				l = Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.font_size = 48; l.pixel_size = 0.012; l.fixed_size = false
+				l.outline_size = 12; l.modulate = Color("#ffe3a3") if s.fish.get("legend", false) else Color.WHITE
+				l.text = String(s.fish.n) + ("  ★" if s.fish.get("legend", false) else "")
+				add_child(l); shade_labels[s.node] = l
+			l.position = w3(s.pos, WL + 0.55)
+			keep[s.node] = true
+	for k in shade_labels.keys():
+		if not keep.has(k):
+			shade_labels[k].queue_free(); shade_labels.erase(k)
 
 func _set_hooked(f) -> void:
 	var n: String = "" if f == null else String(f.n)

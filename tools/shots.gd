@@ -35,6 +35,8 @@ func _run() -> void:
 	Game.S.min = 10 * 60.0
 	if "save" in OS.get_cmdline_user_args():
 		await _save_test(); get_tree().quit(); return
+	if "gear" in OS.get_cmdline_user_args():
+		await _gear_test(); get_tree().quit(); return
 	if "boats" in OS.get_cmdline_user_args():
 		await _boats_test(); get_tree().quit(); return
 	if "guards" in OS.get_cmdline_user_args():
@@ -278,3 +280,67 @@ func _save_check() -> void:
 	Game.save_game()
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Game.save_path()))
 	print("saved boat=%s kind=%s parked=%s" % [d.boat, d.boat_kind, d.parked])
+
+## Lou's other gear: the storm drain grate (flashlight and waders), a manhole (pry bar), the Geiger counter
+## at the outflow, polarized sunglasses, and a fish story with the camera.
+func _gear_test() -> void:
+	var S := Game.S
+	var pl: Player = main.player
+	var f: Fishing = main.fishing
+	S.cash = 2000; S.bait_tip = true; S.sneak_lesson = true
+	# the grate without the gear
+	var g := Vector2(Drain.GRATE.x + 0.5, Drain.GRATE.y - 1.0)
+	_view(g, PI / 2, 0.2, -0.25, 7.0); await _wait(8)
+	await _paddle("up", 10)
+	print("no gear: at %s inside=%s open=%s" % [pl.tile_pos(), Drain.inside(pl.tile_pos()), main.drain.open])
+	await _shot("gr-1-grate-locked")
+	for id in ["flashlight", "waders"]:
+		print("buy ", id, ": ", Game.buy(Game.gear.filter(func(x): return x.id == id)[0]))
+	await _wait(3)
+	_view(g, PI / 2, 0.0, -0.25, 7.0); await _wait(3)
+	await _paddle("up", 25)
+	print("with gear: at %s inside=%s open=%s" % [pl.tile_pos(), Drain.inside(pl.tile_pos()), main.drain.open])
+	pl.set_tile_pos(Vector2(48.0, 64.0)); pl.face = 0.0; pl.yaw = -pl.face + PI / 2 + PI + 0.4; pl.pitch = -0.3
+	await _wait(10); await _shot("gr-2-in-the-drain")
+	f.start_cast(); await _wait(6); f.power = f.green; f.release_cast(); await _wait(15)
+	print("drain cast: bob ", f.bob, " spot ", f.spot)
+	await _shot("gr-3-drain-fishing")
+	f.cancel(); await _wait(2)
+	# a manhole
+	print("manholes: ", f.manholes.size())
+	var m: Vector2 = f.manholes[0]
+	var best := 9999.0
+	for mm in f.manholes:
+		var d: float = mm.distance_to(Vector2(30, 40))
+		if d < best: best = d; m = mm
+	_view(m + Vector2(0, 0.8), -PI / 2, 0.3, -0.45, 6.0); await _wait(8)
+	print("manhole prompt (no bar): ", main.hud._idle_prompt())
+	print("buy prybar: ", Game.buy(Game.gear.filter(func(x): return x.id == "prybar")[0]))
+	print("manhole near: ", f.manhole_near(), " prompt: ", main.hud._idle_prompt())
+	f.start_manhole(f.manhole_near()); await _wait(6)
+	await _shot("gr-4-manhole")
+	f.bite_at = 0.0; await _wait(6)
+	print("manhole state: ", f.state, " fish ", f.fish.n if f.fish != null else "none")
+	f.cancel(); await _wait(2)
+	# the Geiger counter at the power station outflow
+	print("buy geiger: ", Game.buy(Game.gear.filter(func(x): return x.id == "geiger")[0]))
+	_view(Vector2(90.0, 60.5), PI / 2, 0.4, -0.4, 9.0); await _wait(20)
+	print("cpm %.0f dose %.3f" % [main.hud.cpm, float(S.dose)])
+	await _shot("gr-5-geiger")
+	# polarized sunglasses on the bay in daylight
+	S.gear["shades"] = 1
+	_view(Vector2(20.5, 156.0), PI / 2, 0.0, -0.5, 9.0); await _wait(30)
+	print("shade tags: ", f.shade_labels.size())
+	await _shot("gr-6-shades")
+	# a fish story with the camera
+	S.gear["camera"] = 1
+	S.cooler.append({ "n": "Largemouth Bass", "w": 4.2, "value": 17, "spot": 1, "legend": false, "junk": false })
+	var cs: Vector2 = main.lous.counter_spot()
+	_view(cs + Vector2(0, 0.3), -PI / 2, 0.0, -0.25, 4.5); await _wait(10)
+	main.hud.shop.open(); main.hud.shop._sell_all(); main.hud.shop.tab = "story"; main.hud.shop._rebuild(); await _wait(5)
+	await _shot("gr-7-story")
+	main.hud.shop._tell_story(1); await _wait(5)
+	print("rep after story: ", S.rep, " ", Game.rep_title())
+	await _shot("gr-8-story-told")
+	main.hud.shop.tab = "gear"; main.hud.shop._rebuild(); await _wait(5); await _shot("gr-9-gear")
+	main.hud.shop.close()

@@ -37,6 +37,8 @@ var duck := 0.0               # 0 sitting up, 1 lying back to get under a bridge
 var paddle_t := 0.0
 var stroke_t := 0.0
 var wake: CPUParticles3D
+var flashlight: SpotLight3D    # Lou's flashlight: on in the storm drain and after dark
+var leg_mats: Array[StandardMaterial3D] = []   # shorts and shins, which turn into waders in the drain
 
 # the camera
 var yaw := 0.0
@@ -84,9 +86,9 @@ func _build_model() -> void:
 	for sx in [-1, 1]:
 		var hip := Node3D.new(); hip.position = Vector3(0.13 * sx, 0.85, 0); model.add_child(hip)
 		var leg := BoxMesh.new(); leg.size = Vector3(0.17, 0.5, 0.2)
-		_part(hip, leg, "#3b6ea5", Vector3(0, -0.22, 0))           # shorts
+		leg_mats.append(_part(hip, leg, "#3b6ea5", Vector3(0, -0.22, 0)).material_override)           # shorts
 		var shin := BoxMesh.new(); shin.size = Vector3(0.13, 0.38, 0.14)
-		_part(hip, shin, skin, Vector3(0, -0.62, 0))
+		leg_mats.append(_part(hip, shin, skin, Vector3(0, -0.62, 0)).material_override)
 		var shoe := BoxMesh.new(); shoe.size = Vector3(0.15, 0.08, 0.28)
 		_part(hip, shoe, "#f2f2f2", Vector3(0, -0.82, -0.04))
 		legs.append(hip)
@@ -119,6 +121,20 @@ func _build_model() -> void:
 		rod_segs.append(seg)
 		parent = seg; z = -lens[i]
 	tip = Node3D.new(); tip.position = Vector3(0, 0, -lens[2]); parent.add_child(tip)
+	# the flashlight, clipped to your cap
+	flashlight = SpotLight3D.new(); flashlight.position = Vector3(0, 1.7, -0.2); flashlight.rotation.x = -0.35
+	flashlight.spot_range = 18.0; flashlight.spot_angle = 28.0; flashlight.spot_attenuation = 0.8
+	flashlight.light_color = Color(1.0, 0.95, 0.82); flashlight.light_energy = 0.0; flashlight.shadow_enabled = true
+	model.add_child(flashlight)
+
+## Lou's gear on you: the flashlight comes on in the drain and after dark, and you're in waders in the drain.
+func set_gear(lamp_on: bool, waders: bool) -> void:
+	flashlight.light_energy = move_toward(flashlight.light_energy, 3.0 if lamp_on else 0.0, 0.25)
+	flashlight.visible = flashlight.light_energy > 0.01
+	var shorts := Color("#4a5a3a") if waders else Color("#3b6ea5")
+	var shins := Color("#4a5a3a") if waders else Color("#e0ac85")
+	leg_mats[0].albedo_color = shorts; leg_mats[2].albedo_color = shorts
+	leg_mats[1].albedo_color = shins; leg_mats[3].albedo_color = shins
 
 ## Where you are in 2D tile units, like the 2D player's position.
 func tile_pos() -> Vector2: return Vector2(global_position.x, global_position.z) / Game.TS

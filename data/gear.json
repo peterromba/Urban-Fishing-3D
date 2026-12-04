@@ -67,6 +67,36 @@
   "price": 120
  },
  {
+  "id": "camera",
+  "n": "Camera phone",
+  "ds": "Every catch gets a photo. Makes your fish stories believable when you tell them at Lou's counter.",
+  "price": 40
+ },
+ {
+  "id": "flashlight",
+  "n": "Flashlight",
+  "ds": "Lights the storm drain, and the way home at night. With waders, it gets you through the grate.",
+  "price": 20
+ },
+ {
+  "id": "waders",
+  "n": "Waders",
+  "ds": "Keeps the storm drain off you. Mostly. With a flashlight, it gets you through the grate.",
+  "price": 60
+ },
+ {
+  "id": "geiger",
+  "n": "Pawn-shop Geiger counter",
+  "ds": "Ticks near anything hot and tracks your dose. Waders cut your dose in half.",
+  "price": 35
+ },
+ {
+  "id": "prybar",
+  "n": "Pry bar",
+  "ds": "Lifts manhole covers. Fish the sewer straight from the street: walk onto a cover and press F.",
+  "price": 15
+ },
+ {
   "id": "polo",
   "n": "Golf polo and visor",
   "ds": "The groundskeeper takes you for a member. Fishing still gets you noticed.",
@@ -112,6 +142,13 @@
   "n": "Marine cooler",
   "ds": "Holds 10 more fish.",
   "price": 120,
+  "where": "marina"
+ },
+ {
+  "id": "shades",
+  "n": "Polarized sunglasses",
+  "ds": "Cut the glare. In daylight you can tell what the fish shadows near you are.",
+  "price": 55,
   "where": "marina"
  }
 ]
