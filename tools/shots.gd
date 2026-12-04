@@ -33,6 +33,8 @@ func _run() -> void:
 	await _wait(10)
 	main.hud.help.visible = false
 	Game.S.min = 10 * 60.0
+	if "save" in OS.get_cmdline_user_args():
+		await _save_test(); get_tree().quit(); return
 	if "lou" in OS.get_cmdline_user_args():
 		await _lou(); get_tree().quit(); return
 	if "look" in OS.get_cmdline_user_args():
@@ -90,3 +92,18 @@ func _lou() -> void:
 	# the fishing pose, from the side
 	_view(Vector2(10.0, 16.35), PI / 2, 1.3, -0.15, 4.0); await _wait(10)
 	main.fishing.start_cast(); await _wait(20); await _shot("lou-6-pose")
+
+## Saving: change everything, save, wipe it, load it back, and check it all came back.
+func _save_test() -> void:
+	var S := Game.S
+	S.cash = 123; S.day = 3; S.min = 3 * 1440.0 + 600.0; S.gear = { "rod1": 1, "bread": 1 }; S.rod = 1; S.bait = "bread"; S.cooler_cap = 10
+	S.cooler.append({ "n": "Largemouth Bass", "w": 3.4, "value": 14, "spot": 1, "legend": false, "junk": false })
+	S.journal["Largemouth Bass"] = { "w": 3.4, "n": 2, "spot": 1, "legend": false }; S.caught = 2; S.worth = 28
+	main.player.set_tile_pos(Vector2(49.0, 30.0)); await _wait(5)
+	main._save()
+	Game.S = Game.fresh(); Game.load_game(); S = Game.S
+	print("loaded: cash=%s day=%s gear=%s rod=%s bait=%s cap=%s cooler=%d spot type=%d journal n=%s pos=(%.1f, %.1f) rodname=%s" % [S.cash, S.day, S.gear.keys(), S.rod, S.bait, S.cooler_cap, S.cooler.size(), typeof(S.cooler[0].spot), S.journal["Largemouth Bass"].n, S.x, S.y, Game.rod().name])
+	print("types ok: ", typeof(S.cash) == TYPE_INT and typeof(S.day) == TYPE_INT and typeof(S.rod) == TYPE_INT)
+	main._new_game(); main._new_game()
+	Game.S = Game.fresh(); Game.load_game(); S = Game.S
+	print("after new game: cash=%s day=%s gear=%s cooler=%d has x=%s" % [S.cash, S.day, S.gear.keys(), S.cooler.size(), S.has("x")])

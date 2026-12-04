@@ -13,12 +13,18 @@ var fish_models := {}  # fish name -> "fish/bass" etc. under res://models/
 var gear: Array = []   # what Lou sells: rods, baits and the bigger cooler (from the 2D game's gear.json)
 
 ## The game state. The same keys the 2D game uses where they matter for fishing.
-var S := {
-	"day": 1, "min": 6 * 60 + 30.0, "bait": "worms", "rod": 0,
-	"cash": 30, "gear": {}, "cooler": [], "cooler_cap": 5,   # as you start in the 2D game
-	"journal": {},     # fish name -> { w, n, spot, legend }
-	"caught": 0, "worth": 0, "bait_tip": false,
-}
+var S := fresh()
+## The test scenes (tools/shots.tscn) start fresh and save to their own file, so they never touch yours.
+var testing := "res://tools/shots.tscn" in OS.get_cmdline_args()
+var save_t := 0.0
+
+static func fresh() -> Dictionary:
+	return {
+		"day": 1, "min": 6 * 60 + 30.0, "bait": "worms", "rod": 0,
+		"cash": 30, "gear": {}, "cooler": [], "cooler_cap": 5,   # as you start in the 2D game
+		"journal": {},     # fish name -> { w, n, spot, legend }
+		"caught": 0, "worth": 0, "bait_tip": false,
+	}
 
 func _ready() -> void:
 	var sp: Dictionary = _load_json("res://data/spots.json")
@@ -29,6 +35,36 @@ func _ready() -> void:
 	fish_models = _load_json("res://data/fish_models.json")
 	gear = _load_json("res://data/gear.json")
 	_setup_inputs()
+	if not testing: load_game()
+
+# ---------- saving ----------
+## One save, in Godot's user folder (on Windows, %APPDATA%/Godot/app_userdata/Urban Fishing 3D).
+## It's written when you put a fish in the cooler, buy or sell at Lou's, every 30 seconds, and when you quit.
+func save_path() -> String: return "user://save-test.json" if testing else "user://save.json"
+func has_save() -> bool: return FileAccess.file_exists(save_path())
+
+func save_game() -> void:
+	var f := FileAccess.open(save_path(), FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(S, "", false)); save_t = 0.0
+
+func load_game() -> void:
+	S = fresh()
+	if not has_save(): return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path()))
+	if not d is Dictionary: return
+	for k in d: S[k] = d[k]
+	# JSON brings every number back as a float; keep the counters whole
+	for k in ["day", "cash", "cooler_cap", "rod", "caught", "worth"]: S[k] = int(S[k])
+	S.min = float(S.min)
+	for c in S.cooler:
+		c.spot = int(c.spot); c.value = int(c.value)
+	for n in S.journal: S.journal[n].n = int(S.journal[n].n); S.journal[n].spot = int(S.journal[n].spot)
+	# a bait you don't own any more (or a save from an older version) goes back to worms
+	if not bait_list().any(func(b): return b.id == S.bait): S.bait = "worms"
+
+## Starts over: a fresh game, saved straight away.
+func reset() -> void:
+	S = fresh(); save_game()
 
 func _load_json(path: String) -> Variant:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -91,7 +127,7 @@ func _setup_inputs() -> void:
 	var keys := {
 		"up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 		"action": [KEY_F, KEY_SPACE], "cancel": [KEY_BACKSPACE], "bait": [KEY_B], "run": [KEY_SHIFT],
-		"help": [KEY_H], "journal": [KEY_J], "pause": [KEY_ESCAPE], "fullscreen": [KEY_F11],
+		"help": [KEY_H], "journal": [KEY_J], "pause": [KEY_ESCAPE], "fullscreen": [KEY_F11], "new_game": [KEY_F10],
 	}
 	var pads := {
 		"action": [JOY_BUTTON_A], "cancel": [JOY_BUTTON_B], "bait": [JOY_BUTTON_X], "journal": [JOY_BUTTON_BACK],

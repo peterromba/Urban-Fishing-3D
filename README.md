@@ -32,12 +32,13 @@ It uses the Forward+ renderer, so it needs a graphics card with Vulkan (almost a
 - **Fishing**, ported from the 2D game's `fishing.gd`: fish shadows swimming in every spot, aiming and cast power, quiet casts and splashy ones that spook fish, twitching, taps, nibbles, legends' fake-outs, the hookset (solid or barely hooked), and the reel fight with jumpers, runners, bulldogs and thrashers, the drag slipping, the last surge and lifting the fish out.
 - **The Blender fish and junk models** from the 2D repo's `tools/blender` scripts, for every catch in Port Mullet. You see the hooked fish under the water and jumping, and on the catch card.
 - **Lou's Bait & Tackle, which you can walk into**: a wooden floor, shelves of tackle, rod racks, the live bait tank, a mounted tarpon and Lou behind the counter (`scripts/lous.gd`). Press F at the counter for the 2D game's shop (`scripts/shop.gd`): sell what's in your cooler, and buy rods, baits and a bigger cooler. You start with $30, worms and a 5-fish cooler; catches go in the cooler from the catch card.
+- **Saving**: the game saves by itself (when a fish goes in the cooler, when you buy or sell, every 30 seconds and when you quit) and carries on where you left off: money, gear, cooler, journal, the day and time, and where you were standing. F10 twice starts a new game. The save is `user://save.json` (on Windows, `%APPDATA%\Godot\app_userdata\Urban Fishing 3D`); the test scenes use their own file.
 - **The look**: pastel stucco houses with shingled gable roofs, porches, doors and chimneys; office and glass towers with real window rows that light up at night; paving, asphalt, lane lines, sand and dock planks drawn by shaders (`scripts/building.gdshader`, `scripts/ground.gdshader`); a sky with clouds, sunsets, stars and a moon (`scripts/sky.gdshader`); and street lamps that light the road at night.
 - **The 2D game's fish data, sounds and day/night clock**: all 17 Port Mullet spots and their fish (some only bite at night or at dawn and dusk), bait preferences, catch values and the journal.
 
 ## Not in it yet
 
-Lou's daily order and fish stories, the other shops and buyers, gear for things that aren't built yet (camera, waders, pry bar and so on), home-made lures, the kayak and skiff (so no offshore fishing), manholes, the king tide, guards and sneaking, the story, weather and saving. The other two towns aren't built.
+Lou's daily order and fish stories, the other shops and buyers, gear for things that aren't built yet (camera, waders, pry bar and so on), home-made lures, the kayak and skiff (so no offshore fishing), manholes, the king tide, guards and sneaking, the story, and weather. The other two towns aren't built.
 
 ## Files
 

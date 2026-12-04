@@ -138,14 +138,17 @@ func _sell_one(c: Dictionary) -> void:
 	var v := Game.sell(c)
 	if v > 0: Sound.play("cash", -4.0)
 	last_sale = v
+	Game.save_game()
 	_draw()
 
 func _sell_all() -> void:
 	var v := Game.sell_all()
 	if v > 0: Sound.play("cash", -4.0)
 	last_sale = v
+	Game.save_game()
 	_draw()
 
 func _buy(g: Dictionary) -> void:
 	if Game.buy(g): Sound.play("cash", -4.0)
+	Game.save_game()
 	_draw()

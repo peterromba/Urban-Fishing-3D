@@ -10,6 +10,7 @@ var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ShaderMaterial
 var night_t := 0.0
+var reset_t := 0.0     # F10 pressed once: press again within 3 seconds to start over
 var catch_c := {}      # the fish on the catch card, waiting to go in the cooler or back
 
 ## Where you start: on the lawn in front of home, looking at Maple Park Pond.
@@ -25,7 +26,13 @@ func _ready() -> void:
 	fishing.message.connect(func(t): hud.say(t))
 	fishing.landed.connect(_on_landed)
 	hud = Hud.new(); hud.fishing = fishing; hud.lous = lous; add_child(hud)
-	hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast. Sell your catch at Lou's Bait & Tackle, southeast of the pond.")
+	hud.shop.closed.connect(_save)
+	if Game.S.has("x"):
+		# carry on where you left off
+		player.set_tile_pos(Vector2(Game.S.x, Game.S.y)); player.face = Game.S.face; player.yaw = -player.face + PI / 2 + PI
+		hud.say("Welcome back. Day %d, %s in your pocket and %d in the cooler." % [Game.S.day, Game.money(Game.S.cash), Game.S.cooler.size()])
+	else:
+		hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast. Sell your catch at Lou's Bait & Tackle, southeast of the pond.")
 	_apply_time(0.0)
 
 func _sky() -> void:
@@ -84,6 +91,28 @@ func _apply_time(dt: float) -> void:
 		town.update_night(Game.darkness(), player.global_position if player else Vector3.ZERO)
 		town.water_mat.set_shader_parameter("night", dk)
 
+## Saves the game, with where you're standing (only when you're not mid-cast, so you never load up
+## holding a fish that isn't there).
+func _save() -> void:
+	if fishing.state == "idle" and not hud.card_open():
+		var p := player.tile_pos()
+		Game.S.x = p.x; Game.S.y = p.y; Game.S.face = player.face
+	Game.save_game()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: _save()
+
+## F10 twice: a new game.
+func _new_game() -> void:
+	if reset_t <= 0.0:
+		reset_t = 3.0; hud.say("Press F10 again to start a new game. Your money, gear, cooler and journal go back to the start.")
+		return
+	reset_t = 0.0
+	fishing.cancel(); hud.close_card(); catch_c = {}
+	Game.reset()
+	player.set_tile_pos(START); player.face = PI / 2; player.yaw = -player.face + PI / 2 + PI
+	hud.say("A new game. Day 1, $30 and a rod. Maple Park Pond is right in front of you.")
+
 func _on_landed(c: Dictionary) -> void:
 	catch_c = c
 	hud.show_catch(c)
@@ -96,6 +125,7 @@ func _keep_catch() -> void:
 	if c.release or Game.cooler_full(): _let_go(c); return
 	Game.S.cooler.append({ "n": c.n, "w": c.w, "value": c.value, "spot": c.spot, "legend": c.legend, "junk": c.junk })
 	hud.say("Into the cooler. Lou pays %s for it." % Game.money(c.value) if not Game.cooler_full() else "Into the cooler. That's it full: sell at Lou's.")
+	_save()
 func _let_go(c: Dictionary) -> void:
 	hud.close_card(); catch_c = {}
 	if not c.is_empty(): hud.say("You let the %s go." % String(c.n).to_lower() if not c.junk else "You toss it back.")
@@ -111,12 +141,16 @@ func _unhandled_input(e: InputEvent) -> void:
 		var w := get_window()
 		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 	if e.is_action_pressed("help"): hud.toggle_help()
+	if e.is_action_pressed("new_game"): _new_game()
 	if e.is_action_pressed("journal"): hud.toggle_journal()
 
 func _process(dt: float) -> void:
 	_apply_time(dt)
 	var f := fishing
 	lous.update(dt, player.global_position)
+	reset_t -= dt
+	Game.save_t += dt
+	if Game.save_t >= 30.0 and f.state == "idle" and not hud.card_open(): _save()
 	# inside Lou's the camera stays close, under the ceiling
 	player.max_dist = 4.5 if lous.inside(player.tile_pos()) else 99.0
 	if hud.shop.visible:
