@@ -35,6 +35,8 @@ func _run() -> void:
 	Game.S.min = 10 * 60.0
 	if "save" in OS.get_cmdline_user_args():
 		await _save_test(); get_tree().quit(); return
+	if "boats" in OS.get_cmdline_user_args():
+		await _boats_test(); get_tree().quit(); return
 	if "guards" in OS.get_cmdline_user_args():
 		await _guards_test(); get_tree().quit(); return
 	if "lou" in OS.get_cmdline_user_args():
@@ -83,9 +85,9 @@ func _lou() -> void:
 	Game.S.cooler.append({ "n": "Largemouth Bass", "w": 3.4, "value": 14, "spot": 1, "legend": false, "junk": false })
 	Game.S.cooler.append({ "n": "Bluegill", "w": 0.4, "value": 3, "spot": 1, "legend": false, "junk": false })
 	main.hud.shop.open(); await _wait(10); await _shot("lou-3-tip")
-	main.hud.shop.tab = "sell"; main.hud.shop._draw(); await _wait(10); await _shot("lou-4-sell")
+	main.hud.shop.tab = "sell"; main.hud.shop._rebuild(); await _wait(10); await _shot("lou-4-sell")
 	main.hud.shop._sell_all(); print("cash after selling: ", Game.S.cash, " cooler: ", Game.S.cooler.size())
-	main.hud.shop.tab = "gear"; main.hud.shop._draw(); await _wait(10); await _shot("lou-5-gear")
+	main.hud.shop.tab = "gear"; main.hud.shop._rebuild(); await _wait(10); await _shot("lou-5-gear")
 	var rod1: Dictionary = Game.gear[0]
 	main.hud.shop._buy(rod1); print("bought rod1: ", Game.S.gear.has("rod1"), " rod: ", Game.rod().name, " cash: ", Game.S.cash)
 	var bread: Dictionary = Game.gear.filter(func(g): return g.id == "bread")[0]
@@ -148,7 +150,7 @@ func _guards_test() -> void:
 	var cs: Vector2 = main.lous.counter_spot()
 	_view(cs + Vector2(0, 0.3), -PI / 2, 0.0, -0.25, 4.5); await _wait(10)
 	S.bait_tip = true
-	main.hud.shop.open(); main.hud.shop.tab = "order"; main.hud.shop._draw(); await _wait(5); await _shot("g-5-order")
+	main.hud.shop.open(); main.hud.shop.tab = "order"; main.hud.shop._rebuild(); await _wait(5); await _shot("g-5-order")
 	var c1: int = S.cash
 	main.hud.shop._fill_order(); print("order filled: ", S.order.done, " paid ", S.cash - c1)
 	main.hud.shop.close()
@@ -162,3 +164,112 @@ func _guards_test() -> void:
 	main.hud.shop.close()
 	Story.on_catch({ "n": "Old Whiskers", "w": 30.0, "junk": false, "spot": 1 })
 	print("caught Old Whiskers: done=", S.saga.done, " goal: ", Story.goal_text())
+
+## A land tile right beside water of the given region, scanning from (x0, y0).
+func _bank(reg: int, x0: int, y0: int) -> Vector2:
+	for r in range(0, 60):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r: continue
+				var x := x0 + dx
+				var y := y0 + dy
+				if not Town.inb(x, y): continue
+				var t := Town.t_at(x, y)
+				if Town.is_water_t(t) or t in Town.BLOCK: continue
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nx: int = x + d.x
+					var ny: int = y + d.y
+					if Town.inb(nx, ny) and Town.t_at(nx, ny) == Town.T.WATER and Town.region[Town.idx(nx, ny)] == reg:
+						return Vector2(x + 0.5, y + 0.5)
+	return Vector2(-1, -1)
+
+func _paddle(action: String, frames: int) -> void:
+	Input.action_press(action)
+	await _wait(frames)
+	Input.action_release(action)
+
+## The boats: buy the kayak, launch it on the canal, paddle, duck under a bridge, fish from it, land it;
+## then the marina, the skiff, the open ocean past the markers.
+func _boats_test() -> void:
+	var S := Game.S
+	var pl: Player = main.player
+	S.cash = 2000; S.bait_tip = true; S.sneak_lesson = true
+	var kayak: Dictionary = Game.gear.filter(func(g): return g.id == "kayak")[0]
+	print("buy kayak: ", Game.buy(kayak), " cash ", S.cash)
+	var bank := _bank(2, 30, 47)
+	print("bank: ", bank)
+	_view(bank, PI / 2, 0.4, -0.35, 9.0); await _wait(6)
+	print("launch: ", pl.launch_spot(), " prompt: ", main.hud._idle_prompt())
+	print(pl.toggle_boat())
+	await _wait(6)
+	pl.yaw = -pl.face + PI / 2 + PI + 0.5; pl.pitch = -0.35
+	await _wait(4); await _shot("b-1-kayak")
+	var p0 := pl.tile_pos()
+	await _paddle("up", 20)
+	print("paddled from %s to %s, boat_v %s, in_boat %s" % [p0, pl.tile_pos(), pl.boat_v, pl.in_boat()])
+	await _wait(4); await _shot("b-2-paddling")
+	# under the first canal bridge
+	var br: Dictionary = Town.bridges[0]
+	var bx := (float(br.x0) + float(br.x1) + 1.0) / 2.0
+	var by := (float(br.y0) + float(br.y1) + 1.0) / 2.0
+	print("bridge tile boatable: ", Boats.boatable(int(bx), int(by), "kayak"), " under: ", Boats.under_bridge(Vector2(bx, by)))
+	pl.set_tile_pos(Vector2(bx - 2.6, by)); pl.face = 0.0
+	pl.yaw = -pl.face + PI / 2 + PI + 1.2; pl.pitch = -0.12; pl.dist = 7.0
+	await _wait(4); await _shot("b-3-bridge-approach")
+	pl.set_tile_pos(Vector2(bx, by)); await _wait(8)
+	print("duck: %.2f" % pl.duck)
+	await _shot("b-4-under-bridge")
+	# fishing from the kayak
+	pl.set_tile_pos(Vector2(bx - 5.0, by)); pl.face = PI; pl.yaw = -pl.face + PI / 2 + PI; pl.pitch = -0.4; pl.dist = 8.0
+	await _wait(6)
+	main.fishing.start_cast(); await _wait(10)
+	main.fishing.power = main.fishing.green; main.fishing.release_cast(); await _wait(20); await _shot("b-5-fishing-kayak")
+	print("bob: ", main.fishing.bob, " state ", main.fishing.state)
+	main.fishing.cancel(); await _wait(3)
+	# land on the nearest bank
+	var land_at := _bank(2, floori(bx - 5.0), floori(by))
+	var w := land_at
+	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		var q: Vector2 = land_at + d
+		if Town.t_at(floori(q.x), floori(q.y)) == Town.T.WATER: w = q; break
+	pl.set_tile_pos(w); await _wait(4)
+	print("beach: ", pl.beach_spot(), " -> ", pl.toggle_boat(), " parked ", S.parked)
+	await _wait(6)
+	var kp: Array = S.parked.kayak
+	pl.face = (Vector2(kp[0], kp[1]) - pl.tile_pos()).angle(); pl.yaw = -pl.face + PI / 2 + PI + 0.6; pl.pitch = -0.45
+	await _wait(4)
+	print("parked kayak node: visible %s at %s" % [main.boats.parked_k.visible, main.boats.parked_k.global_position])
+	await _shot("b-6-landed")
+	# the marina
+	_view(Boats.MARINA_DOOR + Vector2(0, 0.2), -PI / 2, 0.0, -0.3, 6.0); await _wait(10)
+	print("marina prompt: ", main.hud._idle_prompt())
+	main.hud.shop.open_marina(); await _wait(5); await _shot("b-7-marina")
+	var skiff: Dictionary = Game.gear.filter(func(g): return g.id == "skiff")[0]
+	main.hud.shop._buy(skiff); await _wait(3)
+	print("skiff: ", S.gear.has("skiff"), " parked ", S.parked.get("skiff"))
+	main.hud.shop.close()
+	_view(Vector2(87.5, 161.0), 0.0, 0.8, -0.35, 12.0); await _wait(10)
+	await _shot("b-8-docks")
+	print("skiff launch: ", pl.launch_spot())
+	print(pl.toggle_boat())
+	await _wait(5)
+	pl.face = PI / 2; pl.yaw = -pl.face + PI / 2 + PI
+	await _wait(2)
+	Input.action_press("run")
+	await _paddle("up", 30)
+	Input.action_release("run")
+	print("skiff at %s v %s" % [pl.tile_pos(), pl.boat_v])
+	pl.yaw = -pl.face + PI / 2 + PI + 0.6; pl.pitch = -0.3
+	await _wait(3); await _shot("b-9-skiff")
+	# out past the channel markers at sunset
+	Game.S.min = 18 * 60.0 + 40.0
+	pl.set_tile_pos(Vector2(46.0, 173.5)); pl.face = PI / 2
+	pl.yaw = -pl.face + PI / 2 + PI + 2.8; pl.pitch = -0.2; pl.dist = 10.0
+	await _wait(20); await _shot("b-10-offshore-dusk")
+	print("offshore spot: ", Game.spots[main.fishing.region_at(Vector2(46.0, 178.5))].name)
+	_save_check()
+
+func _save_check() -> void:
+	Game.save_game()
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Game.save_path()))
+	print("saved boat=%s kind=%s parked=%s" % [d.boat, d.boat_kind, d.parked])

@@ -61,6 +61,12 @@
   "multi": true
  },
  {
+  "id": "kayak",
+  "n": "Kayak",
+  "ds": "Paddle the canals, slip under the bridges, and fish from the water side. Press K at the edge of a canal, the river or the bay.",
+  "price": 120
+ },
+ {
   "id": "polo",
   "n": "Golf polo and visor",
   "ds": "The groundskeeper takes you for a member. Fishing still gets you noticed.",
@@ -77,5 +83,35 @@
   "n": "Thrift-store business suit",
   "ds": "Walk the Marlowe Tower plaza in business hours, 8 AM to 6 PM, like you work there. The lobby guard still knows better.",
   "price": 70
+ },
+ {
+  "id": "skiff",
+  "n": "Used skiff (the COFFEE CAN)",
+  "ds": "A 16-foot skiff with an outboard. Fast, and the only way past the channel markers to the open ocean. Launch it from the bay or the downtown river with K.",
+  "price": 450,
+  "where": "marina"
+ },
+ {
+  "id": "squid",
+  "n": "Frozen squid",
+  "ds": "Bait. Mahi, kingfish, tuna, sharks, groupers and marlin.",
+  "price": 20,
+  "where": "marina"
+ },
+ {
+  "id": "rod4",
+  "n": "Big-game rod",
+  "ds": "For blue-water monsters. Without one, the big offshore fish pull a lot harder.",
+  "price": 600,
+  "req": "rod2",
+  "where": "marina",
+  "rod": 4
+ },
+ {
+  "id": "mcooler",
+  "n": "Marine cooler",
+  "ds": "Holds 10 more fish.",
+  "price": 120,
+  "where": "marina"
  }
 ]

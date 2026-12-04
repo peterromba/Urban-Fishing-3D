@@ -7,6 +7,8 @@ var player: Player
 var fishing: Fishing
 var hud: Hud
 var guards: Guards
+var boats: Boats
+var boat_seen := -999.0
 var watch_zone := -1
 var watch_seen := {}
 var prev_zone := 0
@@ -25,6 +27,7 @@ func _ready() -> void:
 	_sky()
 	town = Town3D.new(); add_child(town); town.build()
 	lous = Lous.new(); add_child(lous); lous.build(town)
+	boats = Boats.new(); add_child(boats); boats.build()
 	player = Player.new(); add_child(player)
 	player.set_tile_pos(START)
 	fishing = Fishing.new(); fishing.player = player; add_child(fishing)
@@ -61,7 +64,7 @@ func _busted(w: Dictionary) -> void:
 	var fine := 10 + 10 * n
 	var paid := mini(int(Game.S.cash), fine)
 	Game.S.cash -= paid; Game.S.stats.busts += 1
-	player.set_tile_pos(guards.exits.get(z, player.tile_pos()))
+	player.force_land(guards.exits.get(z, player.tile_pos()))
 	prev_zone = Guards.zone_at(player.tile_pos()); prev_pos = player.tile_pos(); watch_zone = prev_zone
 	_save()
 	var zn: String = guards.znames.get(z, "private property")
@@ -84,6 +87,42 @@ func _watch_hint() -> void:
 	watch_seen[z] = now
 	hud.say(note, 7.0)
 
+## At the marina's counter (you walk up to its door, as in the 2D game).
+func at_marina() -> bool: return not player.in_boat() and player.tile_pos().distance_to(Boats.MARINA_DOOR) < 1.5
+
+## K: launch or land the boat, or pay to have a far-off one brought over, or say why not.
+func _toggle_boat() -> void:
+	if fishing.state != "idle" or hud.card_open(): return
+	var m := player.toggle_boat()
+	if m == "" and not player.in_boat() and player.fetch_spot() != null: m = player.fetch_boat()
+	if m != "":
+		Sound.play("paddle" if not player.in_boat() or player.boat_kind() == "kayak" else "clunk", -6.0)
+		hud.say(m, 5.0); _save(); return
+	if player.in_boat(): hud.say("Get close to a bank or a dock to get out. Not under a bridge."); return
+	if not Boats.has_boat(): hud.say("You don't have a boat. Lou sells a kayak; the marina sells a skiff."); return
+	var pk := Boats.parked()
+	var left := []
+	for k in ["kayak", "skiff"]:
+		if Game.S.gear.has(k) and pk.has(k): left.append(k)
+	if left.size() == int(Game.S.gear.has("kayak")) + int(Game.S.gear.has("skiff")):
+		hud.say("Your %s is where you left it%s. Or stand at a canal, the river or the bay to have it brought over." % [" and ".join(left), " (the skiff starts at the marina docks)" if "skiff" in left else ""])
+	else: hud.say("Stand right at the edge of a canal, the river or the bay to launch.")
+
+## Paddling up to water your boat can't take: the kayak at the open ocean, the skiff at the warm outflow.
+func _boat_hint() -> void:
+	if not player.in_boat(): return
+	var kind := player.boat_kind()
+	var ahead := player.tile_pos() + Vector2.from_angle(player.face) * 1.6
+	var t := Town.t_at(floori(ahead.x), floori(ahead.y))
+	var why := ""
+	if t == Town.T.DEEP and kind != "skiff": why = "Past the channel markers it's open ocean, too rough for a kayak. You need a skiff. The marina sells one."
+	elif t == Town.T.WARM and kind == "skiff": why = "The outflow channel is too tight and shallow for the skiff. Bring the kayak."
+	if why == "": return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - boat_seen < 30.0 or Input.get_vector("left", "right", "up", "down").length() < 0.1: return
+	boat_seen = now
+	hud.say(why, 5.0)
+
 ## Sunsplash Jungle: $8 admission from 9 to 6, and staff sweep the park at closing. The restroom is a good place to wait.
 func _park() -> void:
 	var pp := player.tile_pos()
@@ -97,7 +136,7 @@ func _park() -> void:
 		if Town.t_at(floori(pp.x), floori(pp.y)) == Town.T.HIDE: hud.say("Footsteps outside the restroom… then the lights go off.")
 		else:
 			fishing.cancel(); hud.close_card(); catch_c = {}
-			player.set_tile_pos(guards.exits[5]); pp = guards.exits[5]; z = 0
+			player.force_land(guards.exits[5]); pp = guards.exits[5]; z = 0
 			hud.shop.show_page([["h3", "Sunsplash Jungle Park · 6:00 PM"], ["h2", "\"The park is now closed!\""], ["quote", "A cheerful teen in a safari hat walks you to the exit and wishes you a jungle-tastic evening."],
 				["sub", "Staff sweep the whole park at closing. They don't check the restroom."]], "Rats")
 	prev_zone = z; prev_pos = pp
@@ -177,7 +216,7 @@ func _new_game() -> void:
 	reset_t = 0.0
 	fishing.cancel(); hud.close_card(); catch_c = {}
 	Game.reset()
-	player.set_tile_pos(START); player.face = PI / 2; player.yaw = -player.face + PI / 2 + PI
+	player.force_land(START); player.face = PI / 2; player.yaw = -player.face + PI / 2 + PI
 	hud.say("A new game. Day 1, $30 and a rod. Maple Park Pond is right in front of you.")
 
 func _on_landed(c: Dictionary) -> void:
@@ -215,6 +254,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _process(dt: float) -> void:
 	_apply_time(dt)
 	var f := fishing
+	boats.update()
 	lous.update(dt, player.global_position)
 	reset_t -= dt
 	Game.save_t += dt
@@ -235,9 +275,12 @@ func _process(dt: float) -> void:
 		elif Input.is_action_just_pressed("cancel"): _let_go(catch_c)
 		f.update(dt)
 		return
+	_boat_hint()
+	if Input.is_action_just_pressed("boat"): _toggle_boat()
 	if Input.is_action_just_pressed("action"):
 		if f.state == "idle":
 			if lous.at_counter(player.tile_pos()): hud.shop.open()
+			elif at_marina(): hud.shop.open_marina()
 			elif f.near_water(): f.start_cast()
 			else: hud.say("Walk up to the water's edge to cast.")
 		else: f.action_down()

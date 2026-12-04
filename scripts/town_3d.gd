@@ -5,8 +5,8 @@ extends Node3D
 ## One 2D tile is Game.TS (2 m) across; tile (x, y) covers world x in [x, x+1]*TS and z in [y, y+1]*TS.
 
 const T := Town.T
-const WL := -0.45            # the water's surface
-const DECK_THICK := 0.35
+const WL := -0.85            # the water's surface, low enough to paddle under the bridges
+const DECK_THICK := 0.2
 const TS := Game.TS
 
 ## Tile colors, close to the 2D game's palette.
@@ -566,10 +566,12 @@ func _palm_mesh() -> ArrayMesh:
 ## Blocked tiles merged into as few boxes as possible, plus the ground and the edges of the map.
 func _collision() -> void:
 	var body := StaticBody3D.new(); add_child(body)
+	# the ground under everything, on the walking layer (1) and both boat layers (8 kayak, 16 skiff)
+	var fbody := StaticBody3D.new(); fbody.collision_layer = 1 | 8 | 16; add_child(fbody)
 	var floor_shape := CollisionShape3D.new()
 	var fb := BoxShape3D.new(); fb.size = Vector3(Town.MW * TS, 1.0, Town.MH * TS)
 	floor_shape.shape = fb; floor_shape.position = Vector3(Town.MW * TS / 2, -0.5, Town.MH * TS / 2)
-	body.add_child(floor_shape)
+	fbody.add_child(floor_shape)
 	var blocked := PackedByteArray(); blocked.resize(Town.MW * Town.MH)
 	for y in Town.MH:
 		for x in Town.MW:
@@ -611,6 +613,34 @@ func _collision() -> void:
 	# the edges of the map
 	for r in [Rect2(-1, -1, Town.MW + 2, 1), Rect2(-1, Town.MH, Town.MW + 2, 1), Rect2(-1, 0, 1, Town.MH), Rect2(Town.MW, 0, 1, Town.MH)]:
 		_add_box(body, r, 10.0)
+		_add_box(fbody, r, 10.0)
+	# in a boat, everything you can't float on is a wall: one layer for the kayak (8), one for the skiff (16)
+	for k in [["kayak", 8], ["skiff", 16]]:
+		var kind: String = k[0]
+		var bb := StaticBody3D.new(); bb.collision_layer = k[1]; add_child(bb)
+		_merge_boxes(bb, func(x, y): return not Boats.boatable(x, y, kind), 4.0)
+
+## Greedy-merges the tiles where solid(x, y) is true into boxes on body.
+func _merge_boxes(body: StaticBody3D, solid: Callable, h: float) -> void:
+	var used := PackedByteArray(); used.resize(Town.MW * Town.MH)
+	var on := PackedByteArray(); on.resize(Town.MW * Town.MH)
+	for y in Town.MH:
+		for x in Town.MW: on[Town.idx(x, y)] = 1 if solid.call(x, y) else 0
+	for y in Town.MH:
+		for x in Town.MW:
+			var i := Town.idx(x, y)
+			if not on[i] or used[i]: continue
+			var w := 1
+			while x + w < Town.MW and on[Town.idx(x + w, y)] and not used[Town.idx(x + w, y)]: w += 1
+			var hh := 1
+			var ok := true
+			while ok and y + hh < Town.MH:
+				for k in w:
+					if not on[Town.idx(x + k, y + hh)] or used[Town.idx(x + k, y + hh)]: ok = false; break
+				if ok: hh += 1
+			for yy in hh:
+				for xx in w: used[Town.idx(x + xx, y + yy)] = 1
+			_add_box(body, Rect2(x, y, w, hh), h)
 
 func _add_box(body: StaticBody3D, r: Rect2, h: float) -> void:
 	var cs := CollisionShape3D.new()
