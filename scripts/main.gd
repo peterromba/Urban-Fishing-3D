@@ -8,6 +8,11 @@ var fishing: Fishing
 var hud: Hud
 var guards: Guards
 var boats: Boats
+var drain: Drain
+var grate_seen := -999.0
+var geiger_t := 0.0
+var dose_note := 0
+var drain_dark := 0.0      # the last dose warning given
 var boat_seen := -999.0
 var watch_zone := -1
 var watch_seen := {}
@@ -28,6 +33,7 @@ func _ready() -> void:
 	town = Town3D.new(); add_child(town); town.build()
 	lous = Lous.new(); add_child(lous); lous.build(town)
 	boats = Boats.new(); add_child(boats); boats.build()
+	drain = Drain.new(); add_child(drain); drain.build(town)
 	player = Player.new(); add_child(player)
 	player.set_tile_pos(START)
 	fishing = Fishing.new(); fishing.player = player; add_child(fishing)
@@ -44,6 +50,7 @@ func _ready() -> void:
 	else:
 		hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast. Sell your catch at Lou's Bait & Tackle, southeast of the pond.")
 	Game.new_day.connect(_on_new_day)
+	dose_note = int(float(Game.S.dose) / 2.0)
 	if Game.cur_order() == null: Game.new_order()
 	elif Story.early() and not Game.S.order.done and not Game.order_easy(Game.cur_order()): Game.new_order()
 	prev_zone = Guards.zone_at(player.tile_pos()); prev_pos = player.tile_pos(); watch_zone = prev_zone
@@ -86,6 +93,39 @@ func _watch_hint() -> void:
 	if now - float(watch_seen.get(z, -999.0)) < 90.0: return
 	watch_seen[z] = now
 	hud.say(note, 7.0)
+
+## Lou's gear at work: the flashlight and waders in the storm drain, the grate, and the Geiger counter.
+func _gear_fx(dt: float) -> void:
+	var pp := player.tile_pos()
+	var in_drain := Drain.inside(pp)
+	player.set_gear(Game.S.gear.has("flashlight") and (in_drain or Game.darkness() > 0.3), in_drain and Game.S.gear.has("waders"))
+	# walking up to the grate without the gear: say what you need
+	if Drain.near_grate(pp) and not drain.open:
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - grate_seen > 20.0: grate_seen = now; hud.say(Drain.block_reason(), 6.0)
+	# the Geiger counter ticks near the power station's warm outflow (and the glowing things in it)
+	hud.cpm = 0.0
+	if Game.S.gear.has("geiger"):
+		var d := 99.0
+		for dy in range(-8, 9, 2):
+			for dx in range(-8, 9, 2):
+				var x := floori(pp.x) + dx
+				var y := floori(pp.y) + dy
+				if Town.t_at(x, y) == Town.T.WARM: d = minf(d, Vector2(x + 0.5, y + 0.5).distance_to(pp))
+		var hot := 0.0
+		for c in Game.S.cooler: if c.get("spot", 0) == 6: hot += 0.6
+		hud.cpm = 18.0 + 2600.0 / (1.0 + d * d * 0.35) + hot * 120.0
+		geiger_t -= dt
+		if geiger_t <= 0.0:
+			geiger_t = randf_range(0.2, 1.8) * 60.0 / maxf(hud.cpm, 1.0) * 6.0
+			Sound.play("ui_click", lerpf(-26.0, -10.0, clampf(hud.cpm / 1500.0, 0.0, 1.0)), 0.3)
+		# the dose builds up when it's hot; waders halve it
+		if hud.cpm > 120.0:
+			Game.S.dose = float(Game.S.dose) + (hud.cpm - 120.0) / 60000.0 * dt * (0.5 if Game.S.gear.has("waders") else 1.0)
+		var lvl := int(float(Game.S.dose) / 2.0)
+		if lvl > dose_note:
+			dose_note = lvl
+			hud.say(["", "The Geiger counter's dose reading is climbing. Lou says that's \"mostly fine\".", "That's a real dose now. Waders halve it, if you have them.", "Your dose is high. Maybe don't eat anything from the outflow."][mini(lvl, 3)], 6.0)
 
 ## At the marina's counter (you walk up to its door, as in the 2D game).
 func at_marina() -> bool: return not player.in_boat() and player.tile_pos().distance_to(Boats.MARINA_DOOR) < 1.5
@@ -188,6 +228,9 @@ func _apply_time(dt: float) -> void:
 	sky_mat.set_shader_parameter("night", dk)
 	# at night the light mostly comes from the lamps and windows, so the ambient goes right down
 	env.ambient_light_energy = lerpf(0.42, 0.12, dk)
+	# under the culvert roof it's dark whatever the time: bring a flashlight
+	drain_dark = move_toward(drain_dark, 1.0 if player and Drain.inside(player.tile_pos()) else 0.0, dt * 1.5)
+	env.ambient_light_energy *= lerpf(1.0, 0.12, drain_dark)
 	env.ambient_light_sky_contribution = lerpf(0.5, 0.8, dk)
 	env.fog_light_color = Color("#cfe6f2").lerp(Color("#0c1428"), dk)
 	env.tonemap_exposure = lerpf(0.95, 1.3, dk)
@@ -231,6 +274,7 @@ func _keep_catch() -> void:
 	if c.is_empty(): return
 	if c.release or Game.cooler_full(): _let_go(c); return
 	Game.S.cooler.append({ "n": c.n, "w": c.w, "value": c.value, "spot": c.spot, "legend": c.legend, "junk": c.junk })
+	Game.S.rep = int(Game.S.rep) + 1
 	hud.say("Into the cooler. Lou pays %s for it." % Game.money(c.value) if not Game.cooler_full() else "Into the cooler. That's it full: sell at Lou's.")
 	_save()
 func _let_go(c: Dictionary) -> void:
@@ -255,12 +299,14 @@ func _process(dt: float) -> void:
 	_apply_time(dt)
 	var f := fishing
 	boats.update()
+	drain.update()
+	_gear_fx(dt)
 	lous.update(dt, player.global_position)
 	reset_t -= dt
 	Game.save_t += dt
 	if Game.save_t >= 30.0 and f.state == "idle" and not hud.card_open(): _save()
 	# inside Lou's the camera stays close, under the ceiling
-	player.max_dist = 4.5 if lous.inside(player.tile_pos()) else 99.0
+	player.max_dist = 4.5 if lous.inside(player.tile_pos()) or Drain.inside(player.tile_pos()) else 99.0
 	if not hud.shop.visible and not hud.card_open():
 		guards.update(dt)
 		_watch_hint()
@@ -281,6 +327,7 @@ func _process(dt: float) -> void:
 		if f.state == "idle":
 			if lous.at_counter(player.tile_pos()): hud.shop.open()
 			elif at_marina(): hud.shop.open_marina()
+			elif f.manhole_near() >= 0: f.start_manhole(f.manhole_near())
 			elif f.near_water(): f.start_cast()
 			else: hud.say("Walk up to the water's edge to cast.")
 		else: f.action_down()

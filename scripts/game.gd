@@ -29,6 +29,10 @@ static func fresh() -> Dictionary:
 		"boat": false, "boat_kind": "kayak",   # out on the water, and in which boat
 		"parked": {},      # boat kind -> [x, y, face, water x, water y] where you left it (as in the 2D game)
 		"marina_tip": false,
+		"rep": 0,          # your name around Lou's: fish you keep, Lou's orders and fish stories
+		"story": {}, "story_day": 0, "story_told": false,   # the best fish you sold today, for "Tell a story"
+		"mh": {},          # manholes fished today: index -> { day, n }
+		"dose": 0.0,       # Geiger counter: your radiation dose, in made-up units
 	}.merged(Story.fresh_state())
 
 func _ready() -> void:
@@ -63,7 +67,8 @@ func load_game() -> void:
 		if S.has(k) and S[k] is Dictionary and d[k] is Dictionary and k in ["saga", "stats"]: S[k].merge(d[k], true)
 		else: S[k] = d[k]
 	# JSON brings every number back as a float; keep the counters whole
-	for k in ["day", "cash", "cooler_cap", "rod", "caught", "worth"]: S[k] = int(S[k])
+	for k in ["day", "cash", "cooler_cap", "rod", "caught", "worth", "rep", "story_day"]: S[k] = int(S[k])
+	S.dose = float(S.dose)
 	S.min = float(S.min)
 	for k in ["ch", "paid_ch", "left", "fin_day"]: S.saga[k] = int(S.saga[k])
 	for k in S.stats: S.stats[k] = int(S.stats[k])
@@ -116,6 +121,21 @@ func rod() -> Dictionary:
 	var d: Dictionary = rods[lv]
 	return { "t": float(d.t), "r": float(d.r), "hook": lv * 0.1, "name": d.name, "lvl": lv }
 func rod_level() -> int: return int(S.rod)
+
+## The best fish you sold today is the one Lou wants to hear about in "Tell a story" (as in the 2D game).
+func note_story(sold: Array) -> void:
+	var best = null
+	for c in sold:
+		if not c.junk and (best == null or c.value > best.value or (c.legend and not best.legend)): best = c
+	if best != null and (S.story.is_empty() or int(S.story_day) != int(S.day) or best.value > S.story.value):
+		S.story = best.duplicate(); S.story_day = S.day; S.story_told = false
+
+## What Port Mullet calls you, from your rep (as in the 2D game).
+func rep_title() -> String:
+	var t := "Nobody"
+	for p in [[0, "Nobody"], [10, "Regular"], [25, "Known Liar"], [45, "Local Legend"], [80, "Port Mullet Royalty"]]:
+		if int(S.rep) >= p[0]: t = p[1]
+	return t
 
 ## The baits you own: worms, plus whatever you've bought at Lou's (no home-made lures in the prototype).
 ## B cycles through them. Baits never run out, as in the 2D game.
@@ -194,10 +214,12 @@ func locked(g: Dictionary) -> bool: return g.get("req") != null and not S.gear.h
 func sell(c: Dictionary) -> int:
 	if not S.cooler.has(c): return 0
 	S.cooler.erase(c); S.cash += int(c.value)
+	note_story([c])
 	return int(c.value)
 func sell_all() -> int:
 	var total := 0
 	for c in S.cooler: total += int(c.value)
+	note_story(S.cooler)
 	S.cooler.clear(); S.cash += total
 	return total
 
@@ -254,5 +276,5 @@ func fill_order() -> int:
 	m.sort_custom(func(a, b): return a.value < b.value)
 	if m.size() < o.count: return 0
 	for c in m.slice(0, int(o.count)): S.cooler.erase(c)
-	S.cash += int(o.pay); S.order.done = true; S.stats.orders += 1
+	S.cash += int(o.pay); S.rep = int(S.rep) + 3; S.order.done = true; S.stats.orders += 1
 	return int(o.pay)

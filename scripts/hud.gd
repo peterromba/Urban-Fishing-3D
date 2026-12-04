@@ -22,6 +22,7 @@ var help: PanelContainer
 var journal: PanelContainer
 var journal_text: Label
 var font_big := 30
+var cpm := 0.0         # the Geiger counter's reading, 0 when you don't have one
 
 func _ready() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -32,13 +33,13 @@ func _ready() -> void:
 	prompt.offset_left = 0; prompt.offset_right = 0; prompt.offset_top = -52; prompt.offset_bottom = -18
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg = _label(root, 26)
-	msg.anchor_left = 0.5; msg.anchor_right = 0.5; msg.offset_left = -500; msg.offset_right = 500; msg.offset_top = 70; msg.offset_bottom = 160
+	msg.anchor_left = 0.5; msg.anchor_right = 0.5; msg.offset_left = -500; msg.offset_right = 500; msg.offset_top = 150; msg.offset_bottom = 240
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	meter = Control.new(); meter.set_anchors_preset(Control.PRESET_FULL_RECT); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	meter.draw.connect(_draw_meter); root.add_child(meter)
 	_build_card(root)
-	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nK   launch or land your kayak or skiff at a canal, the river or the bay\n    (Lou sells the kayak, the marina on the bay sells the skiff)\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal · H   this help\nF10 twice   start a new game (the game saves by itself)")
+	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nK   launch or land your kayak or skiff at a canal, the river or the bay\n    (Lou sells the kayak, the marina on the bay sells the skiff)\nF on a manhole cover (with Lou's pry bar)   fish the sewer from the street\nThe storm drain grate needs a flashlight and waders from Lou's\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal · H   this help\nF10 twice   start a new game (the game saves by itself)")
 	help.visible = true
 	get_tree().create_timer(14.0).timeout.connect(func(): help.visible = false)
 	journal = _panel(root, "")
@@ -112,6 +113,7 @@ func show_catch(c: Dictionary) -> void:
 		lines.append("Worth %s at Lou's" % Game.money(c.value))
 	if c.record and not c.junk: lines.append("New personal best!")
 	if String(c.note) != "": lines.append(String(c.note))
+	if Game.S.gear.has("camera") and not c.junk: lines.append("Snap! You got a photo for the regulars at Lou's.")
 	lines.append("\nCaught at %s" % Game.spots.get(int(c.spot), { "name": "?" }).name)
 	if c.release: lines.append("[F] Let it go")
 	elif Game.cooler_full(): lines.append("Your cooler's full.  [F] Let it go")
@@ -152,7 +154,8 @@ func _process(dt: float) -> void:
 				var r := fishing.region_at(q)
 				if r and fishing.is_water(q) and q.distance_to(p) < best: best = q.distance_to(p); spot_name = Game.spots.get(r, { "name": "" }).name
 	if lous and lous.inside(fishing.ppos()): spot_name = "Lou's Bait & Tackle"
-	top.text = "%s · Day %d\nBait: %s\nCash: %s · Cooler: %d/%d%s" % [Game.clock_text(), Game.S.day, Game.bait_name(), Game.money(Game.S.cash), Game.S.cooler.size(), Game.S.cooler_cap, ("\n" + spot_name) if spot_name != "" else ""]
+	if Drain.inside(fishing.ppos()): spot_name = "Storm Drain"
+	top.text = "%s · Day %d\nBait: %s\nCash: %s · Cooler: %d/%d · Rep %d (%s)%s" % [Game.clock_text(), Game.S.day, Game.bait_name(), Game.money(Game.S.cash), Game.S.cooler.size(), Game.S.cooler_cap, int(Game.S.rep), Game.rep_title(), ("\n" + spot_name) if spot_name != "" else ""]
 	var s := fishing.state
 	match s:
 		"idle": prompt.text = _idle_prompt()
@@ -219,11 +222,25 @@ func _draw_fight(vs: Vector2, f: Fishing) -> void:
 					meter.draw_string(font, Vector2(ax, r.position.y + 16), "◀" if f.pull < 0 else "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
 		meter.draw_rect(r, ink, false, 2)
 
+## The Geiger counter: a little yellow box, bottom left, with the counts per minute and your dose.
+func _draw_geiger(vs: Vector2) -> void:
+	var font := ThemeDB.fallback_font
+	var r := Rect2(18, vs.y - 118, 170, 70)
+	meter.draw_rect(r, Color("#f2c230"))
+	meter.draw_rect(r, Color("#22313a"), false, 3)
+	var scr := Rect2(r.position + Vector2(10, 10), Vector2(150, 28))
+	meter.draw_rect(scr, Color("#c9d6b0"))
+	var hot := cpm > 400.0
+	meter.draw_string(font, scr.position + Vector2(6, 21), "%d CPM" % roundi(cpm), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#c8402a") if hot else Color("#22313a"))
+	var dose := float(Game.S.dose)
+	meter.draw_string(font, r.position + Vector2(12, 60), "Dose %.1f%s" % [dose, "  (waders ½)" if Game.S.gear.has("waders") else ""], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#22313a"))
+
 ## What you can do standing (or floating) here.
 func _idle_prompt() -> String:
 	var pl: Player = fishing.player
 	var p := fishing.ppos()
 	if lous and lous.at_counter(p): return "[F] Talk to Lou"
+	if fishing.manhole_near() >= 0: return "[F] Fish the manhole    [B] Bait" if Game.S.gear.has("prybar") else "A manhole. The cover's too heavy: Lou sells a pry bar."
 	if not pl.in_boat() and p.distance_to(Boats.MARINA_DOOR) < 1.5: return "[F] Marina counter"
 	var k := ""
 	if pl.in_boat():
@@ -240,6 +257,7 @@ func _idle_prompt() -> String:
 func _draw_meter() -> void:
 	var vs := meter.get_viewport_rect().size
 	var f := fishing
+	if cpm > 0.0 and not shop.visible: _draw_geiger(vs)
 	# someone's noticed you: a ring that fills up, then you're busted
 	if guards and guards.detect > 0.02 and not shop.visible:
 		var c := Vector2(vs.x / 2, 150)

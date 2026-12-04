@@ -130,6 +130,7 @@ func _rebuild() -> void:
 	var tsell := _button("Sell", func(): tab = "sell"; _rebuild(), true, tab == "sell", tabs)
 	var torder := _button("Today's order", func(): tab = "order"; _rebuild(), true, tab == "order", tabs)
 	var tgear := _button("Gear", func(): tab = "gear"; _rebuild(), true, tab == "gear", tabs)
+	_button("Tell a story", func(): tab = "story"; _rebuild(), true, tab == "story", tabs)
 	if int(S.saga.ch) > 0: _button("Lou's note", func(): tab = "note"; _rebuild(), true, tab == "note", tabs)
 	elif tab == "note": tab = "sell"
 	var scroll := ScrollContainer.new(); scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -164,6 +165,18 @@ func _rebuild() -> void:
 			var tip := Story.order_tip(o)
 			if tip != "": _label("Lou's tip: " + tip, 15, Color("#6b6f74"), list)
 			first = _button("Hand it over" if have >= o.count else "Not enough yet", _fill_order, have >= o.count, true, list)
+	elif tab == "story":
+		var s: Dictionary = S.story
+		if s.is_empty() or int(S.story_day) != int(S.day): _label("Sell a fish today and Lou will want to hear how you caught it.", 18, Color("#1d3b4f"), list)
+		elif S.story_told: _label("You already told Lou about the %s today. Come back tomorrow with a new one." % s.n, 18, Color("#1d3b4f"), list)
+		else:
+			var w: float = s.w
+			var photo: bool = S.gear.has("camera")
+			_label("Lou leans on the counter. \"So. That %s. How big was it really?\"" % s.n, 18, Color("#5a4a3a"), list)
+			_label("It weighed %s lb.%s" % [Hud._lb(w), " You have a photo, which helps." if photo else " No photo. Stretch it too far and the regulars will laugh you out. (Lou sells a camera.)"], 15, Color("#6b6f74"), list)
+			first = _row("Tell it straight", "Always believed. Small rep.", "\"%s lb\"" % Hud._lb(w), func(): _tell_story(0), true)
+			_row("Round it up", ("Usually believed" if photo else "Coin flip") + ". Double rep, or lose some.", "\"%d lb\"" % roundi(w * 1.6), func(): _tell_story(1), true)
+			_row("Full Florida", ("Even with a photo it's a stretch" if photo else "Long shot") + ". Big rep if they buy it.", "\"%d lb\"" % roundi(w * 4), func(): _tell_story(2), true)
 	elif tab == "note":
 		for p in Story.note_parts():
 			_label(p[1], 18 if p[0] != "sub" else 15, Color("#c8402a") if p[0] == "goal" else Color("#6b6f74") if p[0] == "sub" else Color("#1d3b4f"), list)
@@ -186,7 +199,7 @@ func _rebuild() -> void:
 			if first == null and not b.disabled: first = b
 		_label("Your rod: %s. Boats, squid and big-game tackle are at the marina, on the bay." % Game.rod().name, 15, Color("#6b6f74"), list)
 	var foot := HBoxContainer.new(); foot.add_theme_constant_override("separation", 18); body.add_child(foot)
-	_label("Cash %s    Cooler %d/%d" % [Game.money(S.cash), S.cooler.size(), S.cooler_cap], 20, Color("#1d3b4f"), foot).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label("Cash %s    Cooler %d/%d    Rep %d" % [Game.money(S.cash), S.cooler.size(), S.cooler_cap, int(S.rep)], 20, Color("#1d3b4f"), foot).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var back := _button("Back to the shop floor  [Esc]", close, true, true, foot)
 	if first == null: first = tsell if tab != "sell" else tgear
 	_focus.call_deferred(first)
@@ -211,7 +224,7 @@ func _draw_marina() -> void:
 		_label("The COFFEE CAN is tied up at the end of the docks. Walk out to it and press K." if Boats.parked().has("skiff") else "You have the COFFEE CAN out. Tie it up at any dock or bank with K.", 15, Color("#6b6f74"), list)
 	else: _label("Lou still buys the fish. We just sell the stuff to catch them. The good stuff's past the channel markers.", 15, Color("#6b6f74"), list)
 	var foot := HBoxContainer.new(); foot.add_theme_constant_override("separation", 18); body.add_child(foot)
-	_label("Cash %s    Cooler %d/%d" % [Game.money(S.cash), S.cooler.size(), S.cooler_cap], 20, Color("#1d3b4f"), foot).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label("Cash %s    Cooler %d/%d    Rep %d" % [Game.money(S.cash), S.cooler.size(), S.cooler_cap, int(S.rep)], 20, Color("#1d3b4f"), foot).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var back := _button("Back outside  [Esc]", close, true, true, foot)
 	if first == null: first = back
 	_focus.call_deferred(first)
@@ -260,6 +273,27 @@ func _pay(n: int) -> void:
 		var sc := Story.scene()
 		if not sc.is_empty(): show_page(sc, "Back to the counter", func(): tab = "note"; _rebuild()); return
 	_rebuild()
+
+const STORY_OK := ["Lou whistles. The regulars nod.", "Somebody buys you a soda.", "Lou writes it on the whiteboard."]
+const STORY_NO := ["Lou laughs so hard he has to sit down.", "A regular holds his hands two inches apart.", "\"Sure it was, buddy.\""]
+
+## Tells Lou the story of the best fish you sold today, as in the 2D game: the bigger the claim, the more
+## rep if they buy it, and the camera makes them a lot likelier to.
+func _tell_story(lv: int) -> void:
+	var S := Game.S
+	var s: Dictionary = S.story
+	var photo: bool = S.gear.has("camera")
+	var base: int = maxi(1, roundi(float(s.value) / 12.0)) + (5 if s.legend else 0)
+	var odds: float = [1.0, 0.85 if photo else 0.5, 0.45 if photo else 0.18][lv]
+	var ok := randf() < odds
+	var claim: String = [Hud._lb(float(s.w)), str(roundi(float(s.w) * 1.6)), str(roundi(float(s.w) * 4))][lv]
+	var gain: int = base * [1, 2, 5][lv] if ok else -base * [0, 1, 2][lv]
+	S.rep = maxi(0, int(S.rep) + gain); S.story_told = true
+	Game.save_game()
+	Sound.play("cash" if ok else "splash", -8.0)
+	show_page([["h3", "Fish story"], ["h2", "\"It was %s pounds.\"" % claim], ["quote", (STORY_OK if ok else STORY_NO).pick_random()],
+		["p", ("They bought it. +%d rep." % gain) if ok else ("Nobody bought it. %d rep." % gain) if gain else "Nobody's impressed, but nobody can argue."],
+		["sub", "Rep %d: %s." % [int(S.rep), Game.rep_title()]]], "Back to the counter", func(): tab = "story"; _rebuild())
 
 func _buy(g: Dictionary) -> void:
 	if Game.buy(g):
