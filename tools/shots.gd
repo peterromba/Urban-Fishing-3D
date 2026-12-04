@@ -37,6 +37,8 @@ func _run() -> void:
 		await _save_test(); get_tree().quit(); return
 	if "gear" in OS.get_cmdline_user_args():
 		await _gear_test(); get_tree().quit(); return
+	if "pose" in OS.get_cmdline_user_args():
+		await _pose_test(); get_tree().quit(); return
 	if "boats" in OS.get_cmdline_user_args():
 		await _boats_test(); get_tree().quit(); return
 	if "guards" in OS.get_cmdline_user_args():
@@ -344,3 +346,39 @@ func _gear_test() -> void:
 	await _shot("gr-8-story-told")
 	main.hud.shop.tab = "gear"; main.hud.shop._rebuild(); await _wait(5); await _shot("gr-9-gear")
 	main.hud.shop.close()
+
+## The angler up close: standing, walking, running, the wind-up, the cast, holding, reeling, the fight,
+## the lift, waders, and the face.
+func _pose_test() -> void:
+	var pl: Player = main.player
+	var f: Fishing = main.fishing
+	Game.S.bait_tip = true; Game.S.sneak_lesson = true
+	var at := Vector2(10.0, 16.35)
+	_view(at, PI / 2, PI - 0.5, -0.12, 3.2); await _wait(20); await _shot("ps-01-idle")
+	_view(at, PI / 2, PI, -0.05, 1.3); await _wait(10); await _shot("ps-02-face")
+	# walking and running east along the bank, seen from the side
+	_view(Vector2(6.0, 15.5), 0.0, -PI / 2, -0.1, 4.0); await _wait(10)
+	Input.action_press("right"); await _wait(14); await _shot("ps-03-walk"); await _wait(5); await _shot("ps-03b-walk")
+	Input.action_press("run"); await _wait(14); await _shot("ps-04-run")
+	Input.action_release("run"); Input.action_release("right"); await _wait(10)
+	# the cast, seen side on
+	_view(at, PI / 2, PI / 2 + 0.25, -0.1, 4.0); await _wait(10)
+	f.start_cast(); await _wait(30); f.t = 1.2; await _wait(1); print("power ", f.power)
+	await _shot("ps-05-windup")
+	f.power = f.green; f.release_cast(); await _wait(3); await _shot("ps-06-cast")
+	await _wait(40); await _shot("ps-07-hold")
+	pl.yaw += 0.9; await _wait(2)
+	f.holding = true; await _wait(10); await _shot("ps-08-reeling"); f.holding = false
+	# a fish on
+	var fd: Dictionary = Game.spots[1].fish[2]
+	f.fish = fd; f.fw = 4.0; f.state = "bite"; f.t = 0.1; await _wait(1); await _shot("ps-09-bite")
+	f.action_down(); f.holding = true; f.style = ""
+	f.move = ""; f.move_t = 0.0; f.next_t = 99.0; f.tension = 0.6; f.thrash_t = 99.0; f.run_t = 99.0; f.run = 0.0
+	await _wait(2); await _shot("ps-10-hookset")
+	print("state after hookset: ", f.state)
+	await _wait(25); await _shot("ps-11-fight")
+	f.ang = 0.8; Input.action_press("left"); await _wait(10); await _shot("ps-12-pull"); Input.action_release("left")
+	f.state = "lift"; f.lift_t = 9.0; f.t = 0.0; await _wait(15); await _shot("ps-13-lift")
+	f.cancel(); await _wait(10)
+	Game.S.gear["flashlight"] = 1; Game.S.gear["waders"] = 1
+	_view(Vector2(48.0, 64.0), PI / 2, PI - 0.5, -0.12, 3.2); await _wait(20); await _shot("ps-14-drain-waders")

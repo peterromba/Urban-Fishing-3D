@@ -15,13 +15,15 @@ var rod_pull := 0                # -1 / 0 / 1 while pulling against a fish
 var rod_bend := 0.0
 var cast_t := -1.0               # the casting swing, 0..1, or < 0
 
+var reeling := false             # turning the reel handle
+var rod_state := "idle"          # the fishing state, for the pose
+var cast_power := 0.0            # how far the cast is wound up
+
 var model: Node3D
+var angler: Angler               # the jointed figure and its poses (angler.gd)
 var legs: Array[Node3D] = []
-var arms: Array[Node3D] = []
 var rod_root: Node3D
-var rod_segs: Array[Node3D] = []
 var tip: Node3D
-var walk_t := 0.0
 var step_t := 0.0
 
 # the boats
@@ -38,7 +40,6 @@ var paddle_t := 0.0
 var stroke_t := 0.0
 var wake: CPUParticles3D
 var flashlight: SpotLight3D    # Lou's flashlight: on in the storm drain and after dark
-var leg_mats: Array[StandardMaterial3D] = []   # shorts and shins, which turn into waders in the drain
 
 # the camera
 var yaw := 0.0
@@ -71,70 +72,19 @@ func _ready() -> void:
 	yaw = -face + PI / 2 + PI   # start behind you
 	_apply_cam()
 
-func _mat(c: String) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(c); m.roughness = 0.8
-	return m
-
-func _part(parent: Node3D, mesh: Mesh, col: String, pos: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = _mat(col); mi.position = pos
-	parent.add_child(mi)
-	return mi
-
 func _build_model() -> void:
-	model = Node3D.new(); add_child(model)
-	var skin := "#e0ac85"
-	for sx in [-1, 1]:
-		var hip := Node3D.new(); hip.position = Vector3(0.13 * sx, 0.85, 0); model.add_child(hip)
-		var leg := BoxMesh.new(); leg.size = Vector3(0.17, 0.5, 0.2)
-		leg_mats.append(_part(hip, leg, "#3b6ea5", Vector3(0, -0.22, 0)).material_override)           # shorts
-		var shin := BoxMesh.new(); shin.size = Vector3(0.13, 0.38, 0.14)
-		leg_mats.append(_part(hip, shin, skin, Vector3(0, -0.62, 0)).material_override)
-		var shoe := BoxMesh.new(); shoe.size = Vector3(0.15, 0.08, 0.28)
-		_part(hip, shoe, "#f2f2f2", Vector3(0, -0.82, -0.04))
-		legs.append(hip)
-	var torso := BoxMesh.new(); torso.size = Vector3(0.48, 0.58, 0.28)
-	_part(model, torso, "#2a9d8f", Vector3(0, 1.15, 0))            # a teal fishing shirt
-	var head := SphereMesh.new(); head.radius = 0.17; head.height = 0.36
-	_part(model, head, skin, Vector3(0, 1.62, 0))
-	var cap := CylinderMesh.new(); cap.top_radius = 0.16; cap.bottom_radius = 0.18; cap.height = 0.12
-	_part(model, cap, "#e2583e", Vector3(0, 1.76, 0))
-	var brim := BoxMesh.new(); brim.size = Vector3(0.26, 0.03, 0.18)
-	_part(model, brim, "#e2583e", Vector3(0, 1.72, -0.2))
-	for sx in [-1, 1]:
-		var sh := Node3D.new(); sh.position = Vector3(0.31 * sx, 1.4, 0); model.add_child(sh)
-		var a := BoxMesh.new(); a.size = Vector3(0.12, 0.55, 0.13)
-		_part(sh, a, skin, Vector3(0, -0.27, 0))
-		var sleeve := BoxMesh.new(); sleeve.size = Vector3(0.15, 0.2, 0.16)
-		_part(sh, sleeve, "#2a9d8f", Vector3(0, -0.05, 0))
-		arms.append(sh)
-	# the rod, in the right hand: three segments that bend under load
-	rod_root = Node3D.new(); rod_root.position = Vector3(0, -0.52, -0.04); arms[1].add_child(rod_root)
-	var handle := CylinderMesh.new(); handle.top_radius = 0.025; handle.bottom_radius = 0.03; handle.height = 0.4
-	var h := _part(rod_root, handle, "#2b2b2b", Vector3(0, 0, 0.1)); h.rotation.x = PI / 2
-	var parent: Node3D = rod_root
-	var lens := [0.8, 0.7, 0.6]
-	var z := -0.1
-	for i in 3:
-		var seg := Node3D.new(); seg.position = Vector3(0, 0, z); parent.add_child(seg)
-		var m := CylinderMesh.new(); m.top_radius = 0.012 - i * 0.003; m.bottom_radius = 0.016 - i * 0.003; m.height = lens[i]
-		var mi := _part(seg, m, "#c9a227" if i == 0 else "#d8d2c4", Vector3(0, 0, -lens[i] / 2)); mi.rotation.x = PI / 2
-		rod_segs.append(seg)
-		parent = seg; z = -lens[i]
-	tip = Node3D.new(); tip.position = Vector3(0, 0, -lens[2]); parent.add_child(tip)
-	# the flashlight, clipped to your cap
-	flashlight = SpotLight3D.new(); flashlight.position = Vector3(0, 1.7, -0.2); flashlight.rotation.x = -0.35
-	flashlight.spot_range = 18.0; flashlight.spot_angle = 28.0; flashlight.spot_attenuation = 0.8
-	flashlight.light_color = Color(1.0, 0.95, 0.82); flashlight.light_energy = 0.0; flashlight.shadow_enabled = true
-	model.add_child(flashlight)
+	angler = Angler.new(); add_child(angler)
+	model = angler
+	legs = angler.hips
+	rod_root = angler.rod_root
+	tip = angler.tip
+	flashlight = angler.flashlight
 
 ## Lou's gear on you: the flashlight comes on in the drain and after dark, and you're in waders in the drain.
 func set_gear(lamp_on: bool, waders: bool) -> void:
 	flashlight.light_energy = move_toward(flashlight.light_energy, 3.0 if lamp_on else 0.0, 0.25)
 	flashlight.visible = flashlight.light_energy > 0.01
-	var shorts := Color("#4a5a3a") if waders else Color("#3b6ea5")
-	var shins := Color("#4a5a3a") if waders else Color("#e0ac85")
-	leg_mats[0].albedo_color = shorts; leg_mats[2].albedo_color = shorts
-	leg_mats[1].albedo_color = shins; leg_mats[3].albedo_color = shins
+	if waders != angler.bib.visible: angler.set_waders(waders)
 
 ## Where you are in 2D tile units, like the 2D player's position.
 func tile_pos() -> Vector2: return Vector2(global_position.x, global_position.z) / Game.TS
@@ -289,9 +239,7 @@ func _animate_boat(dt: float, speed: float, push: float) -> void:
 	if paddle: paddle.visible = true
 	if skiff:
 		# one hand on the tiller, the other on your knee
-		arms[0].rotation = Vector3(0.5, 0, 0.1)
-		arms[1].rotation = Vector3(0.9, 0.4, 0)
-		rod_root.rotation = Vector3(0.8, 0, 0)
+		_animate(dt, 0.0, true)
 		Sound.set_motor(0.15 + 0.85 * clampf(speed / (SKIFF_SPEED * 1.4), 0.0, 1.0))
 		wake.emitting = speed > 1.5
 		wake.global_position = global_position + Vector3(0, Town3D.WL + 0.05, 0) - Vector3(d.x, 0, d.y) * 2.6
@@ -301,16 +249,13 @@ func _animate_boat(dt: float, speed: float, push: float) -> void:
 	var s := sin(paddle_t)
 	paddle.rotation = Vector3(0, s * 0.55, -s * 0.45)
 	paddle.position = Vector3(0, 1.12, -0.42)
-	arms[0].rotation = Vector3(1.1 - s * 0.35, -0.2, 0)
-	arms[1].rotation = Vector3(1.1 + s * 0.35, 0.2, 0)
-	rod_root.rotation = Vector3(1.9, 0, 0)    # the rod lies back along the kayak
 	if duck > 0.3:
 		# flat on your back under the bridge, the paddle held on your chest
-		arms[0].rotation = Vector3(0.3, 0, 0.2); arms[1].rotation = Vector3(0.3, 0, -0.2)
-		paddle.position = Vector3(0, 1.0, -0.25)
+		paddle.position = Vector3(0, 1.08, -0.3)
 	stroke_t -= dt
 	if push > 0.05 and stroke_t <= 0.0: stroke_t = PI / 5.0; Sound.play("paddle", -14.0, 0.1)
 	if duck > 0.3: paddle.rotation = Vector3.ZERO
+	_animate(dt, 0.0, true)
 
 ## Where each boat can go in from here, from the 2D game's launch rules: [water spot, kind], or null.
 ## A boat you left close by, or one you're carrying (the kayak) at the edge of a canal, the river or the bay.
@@ -443,34 +388,25 @@ func fetch_boat() -> String:
 func _animate(dt: float, speed: float, seated := false) -> void:
 	var d := Vector2.from_angle(face)
 	if not seated: model.rotation.y = atan2(-d.x, -d.y)
-	if seated: pass
-	elif speed > 0.1:
-		walk_t += dt * speed * 2.2
+	if not seated and speed > 0.1:
 		step_t -= dt * speed
 		if step_t <= 0: step_t = 1.25; _step_sound()
-	else: walk_t = lerpf(walk_t, roundf(walk_t / PI) * PI, minf(1.0, dt * 8.0))
-	var sw := sin(walk_t) * minf(1.0, speed / WALK) * 0.6
-	if not seated: legs[0].rotation.x = sw; legs[1].rotation.x = -sw
-	if fishing_pose or cast_t >= 0:
-		# both hands on the rod, held out in front; the rod tips up, bends with the fish and swings with a pull
-		var swing := 0.0
-		if cast_t >= 0:
-			cast_t += dt * 2.2
-			swing = sin(clampf(cast_t, 0, 1) * TAU) * 0.9   # back over the shoulder, then forward
-			if cast_t >= 1: cast_t = -1.0
-		# (a positive x turn swings an arm forward; the rod's angle is set relative to the arm)
-		arms[1].rotation = Vector3(1.0 + swing * 0.5, -rod_pull * 0.35, 0)
-		arms[0].rotation = Vector3(0.95, -0.55, 0)
-		rod_root.rotation = Vector3(-0.45 + swing, 0, 0)
-		var bend := clampf(rod_bend, 0.0, 1.3)
-		for i in rod_segs.size():
-			if i > 0: rod_segs[i].rotation.x = -bend * (0.25 + 0.15 * i)
-	else:
-		arms[0].rotation = Vector3(-sw * 0.8, 0, 0)
-		arms[1].rotation = Vector3(0.35, 0, 0)
-		rod_root.rotation = Vector3(0.8, 0, 0)    # carried tip-up, a little forward
-		for i in rod_segs.size():
-			if i > 0: rod_segs[i].rotation.x = 0.0
+	if cast_t >= 0:
+		cast_t += dt * 2.0
+		if cast_t >= 1: cast_t = -1.0
+	angler.speed = 0.0 if seated else speed
+	angler.running = speed > WALK + 0.5
+	angler.seated = seated
+	angler.state = rod_state if fishing_pose else "idle"
+	angler.cast_t = cast_t
+	angler.power = cast_power
+	angler.rod_pull = rod_pull
+	angler.rod_bend = rod_bend
+	angler.reeling = reeling
+	angler.paddle = paddle if paddle and paddle.visible else null
+	angler.paddle_s = sin(paddle_t)
+	angler.tiller = seated and boat_mode == "skiff" and not (fishing_pose or cast_t >= 0)
+	angler.animate(dt)
 
 func _step_sound() -> void:
 	var p := tile_pos()

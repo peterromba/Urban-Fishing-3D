@@ -100,7 +100,7 @@ func card_open() -> bool: return card.visible
 
 func show_catch(c: Dictionary) -> void:
 	for ch in card_pivot.get_children(): ch.queue_free()
-	var m := FishModels.make(c.n, 1.7)
+	var m := FishModels.make(c.n, 2.3)
 	card_pivot.add_child(m)
 	card_pivot.rotation = Vector3.ZERO
 	var title: String = c.n
