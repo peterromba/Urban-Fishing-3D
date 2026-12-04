@@ -1,0 +1,56 @@
+[
+ {
+  "id": "worms",
+  "n": "Worms"
+ },
+ {
+  "id": "shrimp",
+  "n": "Live shrimp",
+  "gear": "bait"
+ },
+ {
+  "id": "lure",
+  "n": "Spinner lure",
+  "gear": "lure"
+ },
+ {
+  "id": "rubberworm",
+  "n": "Rubber worm",
+  "gear": "rubberworm"
+ },
+ {
+  "id": "hotdog",
+  "n": "Hot dogs",
+  "gear": "hotdog"
+ },
+ {
+  "id": "bread",
+  "n": "White bread",
+  "gear": "bread"
+ },
+ {
+  "id": "squid",
+  "n": "Frozen squid",
+  "gear": "squid"
+ },
+ {
+  "id": "spoon",
+  "n": "Spoon lure",
+  "craft": true
+ },
+ {
+  "id": "popper",
+  "n": "Bottle-cap popper",
+  "craft": true
+ },
+ {
+  "id": "jig",
+  "n": "Feather jig",
+  "craft": true
+ },
+ {
+  "id": "glowlure",
+  "n": "Glow lure",
+  "craft": true
+ }
+]

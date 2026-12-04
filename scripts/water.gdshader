@@ -1,0 +1,43 @@
+shader_type spatial;
+// The town's water: shallow-to-deep colour (COLOR.r is how far from the bank), small moving waves,
+// glints and a soft fresnel. COLOR.g picks the water: 0 plain, 0.33 the power station's warm outflow,
+// 0.66 the storm drain, 1 offshore.
+render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
+
+uniform float night = 0.0;
+varying vec3 wpos;
+varying vec4 vcol;
+
+float wave(vec2 p, float t) {
+	return sin(p.x * 0.9 + t * 1.3) * 0.5 + sin(p.y * 1.3 - t * 1.1) * 0.5 + sin((p.x + p.y) * 2.1 + t * 2.0) * 0.25;
+}
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vcol = COLOR;
+	VERTEX.y += wave(wpos.xz, TIME) * 0.03;
+}
+
+void fragment() {
+	float d = clamp(vcol.r, 0.0, 1.0);
+	vec3 shallow = vec3(0.16, 0.42, 0.40);
+	vec3 deep = vec3(0.03, 0.17, 0.26);
+	if (vcol.g > 0.9) { shallow = vec3(0.12, 0.38, 0.55); deep = vec3(0.03, 0.14, 0.32); }
+	else if (vcol.g > 0.5) { shallow = vec3(0.32, 0.38, 0.28); deep = vec3(0.16, 0.2, 0.14); }
+	else if (vcol.g > 0.2) { shallow = vec3(0.45, 0.62, 0.52); deep = vec3(0.2, 0.42, 0.42); }
+	vec3 col = mix(shallow, deep, smoothstep(0.0, 0.7, d));
+	// ripply normal from the same waves
+	float e = 0.15;
+	float h0 = wave(wpos.xz * 3.0, TIME * 1.6);
+	float hx = wave(wpos.xz * 3.0 + vec2(e, 0.0), TIME * 1.6);
+	float hz = wave(wpos.xz * 3.0 + vec2(0.0, e), TIME * 1.6);
+	vec3 n = normalize(vec3((h0 - hx) * 0.6, 1.0, (h0 - hz) * 0.6));
+	NORMAL = (VIEW_MATRIX * vec4(n, 0.0)).xyz;
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	ALBEDO = mix(col, vec3(0.6, 0.78, 0.88), fres * 0.18) * (1.0 - night * 0.55);
+	ROUGHNESS = 0.3;
+	METALLIC = 0.0;
+	SPECULAR = 0.15;
+	// see a little into the shallows, hardly at all into deep water
+	ALPHA = mix(0.38, 0.8, smoothstep(0.0, 0.8, d)) + fres * 0.08;
+}

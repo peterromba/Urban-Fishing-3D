@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bykgvnyc3idvo"
+path="res://.godot/imported/tarpon_tarpon_fin.jpg-3d53162f966d750b6c5de0c3bf197226.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "6442306f591b762d96c17a3781f51a38"
+}
+
+[deps]
+
+source_file="res://models/fish/tarpon_tarpon_fin.jpg"
+dest_files=["res://.godot/imported/tarpon_tarpon_fin.jpg-3d53162f966d750b6c5de0c3bf197226.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

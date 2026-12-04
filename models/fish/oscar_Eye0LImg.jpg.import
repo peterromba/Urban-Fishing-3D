@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://4i60pyrh3lhm"
+path="res://.godot/imported/oscar_Eye0LImg.jpg-b66a2c1a85455071305a93d2e46d7c1b.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "fe7baa5b172f9cfdb9f1af128197a9a9"
+}
+
+[deps]
+
+source_file="res://models/fish/oscar_Eye0LImg.jpg"
+dest_files=["res://.godot/imported/oscar_Eye0LImg.jpg-b66a2c1a85455071305a93d2e46d7c1b.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

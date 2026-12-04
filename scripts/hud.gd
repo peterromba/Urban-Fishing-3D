@@ -1,0 +1,185 @@
+class_name Hud
+extends CanvasLayer
+## On-screen bits: the clock and bait, what to press, messages, the cast power meter, the fight meter
+## (tension and how close the fish is), the catch card with the fish's 3D model, the journal and help.
+
+var fishing: Fishing
+var top: Label
+var prompt: Label
+var msg: Label
+var msg_t := 0.0
+var meter: Control
+var card: PanelContainer
+var card_vp: SubViewport
+var card_pivot: Node3D
+var card_title: Label
+var card_body: Label
+var help: PanelContainer
+var journal: PanelContainer
+var journal_text: Label
+var font_big := 30
+
+func _ready() -> void:
+	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	top = _label(root, 20); top.position = Vector2(18, 12)
+	prompt = _label(root, 22)
+	prompt.anchor_left = 0; prompt.anchor_right = 1; prompt.anchor_top = 1; prompt.anchor_bottom = 1
+	prompt.offset_left = 0; prompt.offset_right = 0; prompt.offset_top = -52; prompt.offset_bottom = -18
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	msg = _label(root, 26)
+	msg.anchor_left = 0.5; msg.anchor_right = 0.5; msg.offset_left = -500; msg.offset_right = 500; msg.offset_top = 70; msg.offset_bottom = 160
+	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	meter = Control.new(); meter.set_anchors_preset(Control.PRESET_FULL_RECT); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meter.draw.connect(_draw_meter); root.add_child(meter)
+	_build_card(root)
+	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nJ   journal · H   this help")
+	help.visible = true
+	get_tree().create_timer(14.0).timeout.connect(func(): help.visible = false)
+	journal = _panel(root, "")
+	journal_text = journal.get_child(0)
+	journal.visible = false
+
+func _label(parent: Control, size: int) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("outline_size", 6)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+func _panel(parent: Control, text: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.06, 0.1, 0.13, 0.85); sb.set_corner_radius_all(10); sb.set_content_margin_all(18)
+	p.add_theme_stylebox_override("panel", sb)
+	p.set_anchors_preset(Control.PRESET_TOP_RIGHT); p.position = Vector2(-560, 16); p.size = Vector2(540, 0)
+	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := Label.new(); l.text = text; l.add_theme_font_size_override("font_size", 16); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	p.add_child(l)
+	parent.add_child(p)
+	return p
+
+func _build_card(root: Control) -> void:
+	card = PanelContainer.new()
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color("#f4efe4"); sb.set_corner_radius_all(14); sb.set_content_margin_all(16)
+	sb.border_color = Color("#2b7ea6"); sb.set_border_width_all(4)
+	card.add_theme_stylebox_override("panel", sb)
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.custom_minimum_size = Vector2(520, 0)
+	card.position = Vector2(-260, -250)
+	var vb := VBoxContainer.new(); card.add_child(vb)
+	card_title = Label.new(); card_title.add_theme_font_size_override("font_size", 30); card_title.add_theme_color_override("font_color", Color("#1d3b4f"))
+	card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(card_title)
+	var svc := SubViewportContainer.new(); svc.stretch = true; svc.custom_minimum_size = Vector2(488, 240); vb.add_child(svc)
+	card_vp = SubViewport.new(); card_vp.own_world_3d = true; card_vp.transparent_bg = true; card_vp.msaa_3d = Viewport.MSAA_4X; svc.add_child(card_vp)
+	var cam := Camera3D.new(); cam.position = Vector3(0, 0.15, 2.4); cam.fov = 40; card_vp.add_child(cam)
+	var light := DirectionalLight3D.new(); light.rotation = Vector3(-0.7, 0.5, 0); light.light_energy = 1.4; card_vp.add_child(light)
+	var env := WorldEnvironment.new(); var e := Environment.new(); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.85, 0.88, 0.9); e.ambient_light_energy = 0.7; e.background_mode = Environment.BG_CLEAR_COLOR
+	env.environment = e; card_vp.add_child(env)
+	card_pivot = Node3D.new(); card_vp.add_child(card_pivot)
+	card_body = Label.new(); card_body.add_theme_font_size_override("font_size", 19); card_body.add_theme_color_override("font_color", Color("#1d3b4f"))
+	card_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; card_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(card_body)
+	card.visible = false
+	root.add_child(card)
+
+func card_open() -> bool: return card.visible
+
+func show_catch(c: Dictionary) -> void:
+	for ch in card_pivot.get_children(): ch.queue_free()
+	var m := FishModels.make(c.n, 1.7)
+	card_pivot.add_child(m)
+	card_pivot.rotation = Vector3.ZERO
+	var title: String = c.n
+	if c.legend: title = "★ LEGEND ★\n" + title
+	card_title.text = title
+	var lines := []
+	if c.junk: lines.append("Junk. Worth %s." % Game.money(c.value))
+	else:
+		lines.append("%s lb · %d in" % [_lb(c.w), int(round(FishModels.length_in(c.w)))])
+		lines.append("Worth %s at Lou's" % Game.money(c.value))
+	if c.record and not c.junk: lines.append("New personal best!")
+	if String(c.note) != "": lines.append(String(c.note))
+	lines.append("\nCaught at %s" % Game.spots.get(int(c.spot), { "name": "?" }).name)
+	lines.append("[F] Keep fishing")
+	card_body.text = "\n".join(lines)
+	(card.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color("#d9a521") if c.legend else Color("#2b7ea6")
+	card.visible = true
+
+func close_card() -> void: card.visible = false
+
+static func _lb(w: float) -> String: return ("%.2f" % w) if w < 3 else ("%.1f" % w)
+
+func say(text: String) -> void:
+	msg.text = text; msg_t = 3.5
+
+func toggle_help() -> void: help.visible = not help.visible; journal.visible = false
+func toggle_journal() -> void:
+	journal.visible = not journal.visible; help.visible = false
+	var lines := ["Journal  ·  %d caught, worth %s\n" % [Game.S.caught, Game.money(Game.S.worth)]]
+	var names: Array = Game.S.journal.keys(); names.sort()
+	for n in names:
+		var j: Dictionary = Game.S.journal[n]
+		lines.append("%s%s   ×%d   best %s lb" % ["★ " if j.legend else "", n, j.n, _lb(j.w)])
+	if names.is_empty(): lines.append("Nothing yet. Go catch something!")
+	journal_text.text = "\n".join(lines)
+
+func _process(dt: float) -> void:
+	msg_t -= dt
+	msg.modulate.a = clampf(msg_t, 0.0, 1.0)
+	if card.visible: card_pivot.rotation.y += dt * 0.8
+	var spot_name := ""
+	if fishing.player and fishing.near_water():
+		var p := fishing.ppos()
+		var best := 9.0
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				var q := Vector2(floori(p.x) + dx + 0.5, floori(p.y) + dy + 0.5)
+				var r := fishing.region_at(q)
+				if r and fishing.is_water(q) and q.distance_to(p) < best: best = q.distance_to(p); spot_name = Game.spots.get(r, { "name": "" }).name
+	top.text = "%s · Day %d\nBait: %s\nCaught: %d · worth %s%s" % [Game.clock_text(), Game.S.day, Game.bait_name(), Game.S.caught, Game.money(Game.S.worth), ("\n" + spot_name) if spot_name != "" else ""]
+	var s := fishing.state
+	match s:
+		"idle": prompt.text = "[F] Cast    [B] Bait    [J] Journal    [H] Help" if fishing.near_water() else ""
+		"power": prompt.text = "[F] Cast when the ring is green    [WASD] Move the marker    [Backspace] Stop"
+		"wait", "tap", "nibble", "fake": prompt.text = "Watch the bobber…    [Hold F] Reel    [A][D] Twitch    [Backspace] Reel in"
+		"bite": prompt.text = "STRIKE! [F]"
+		"reel": prompt.text = "[Hold F] Reel    [A][D] Pull against it    Keep the tension in the band"
+		"lift": prompt.text = "LIFT IT OUT! [F]"
+	if card.visible: prompt.text = ""
+	meter.queue_redraw()
+
+func _draw_meter() -> void:
+	var vs := meter.get_viewport_rect().size
+	var f := fishing
+	if f.state == "power":
+		var w := 360.0
+		var r := Rect2(vs.x / 2 - w / 2, vs.y - 120, w, 22)
+		meter.draw_rect(r.grow(3), Color(0, 0, 0, 0.6))
+		meter.draw_rect(r, Color(0.2, 0.25, 0.3))
+		var g0 := r.position.x + (f.green - f.SWEET) * w
+		meter.draw_rect(Rect2(g0, r.position.y, f.SWEET * 2 * w, r.size.y), Color("#8fd19e"))
+		var x := r.position.x + f.power * w
+		meter.draw_rect(Rect2(x - 3, r.position.y - 6, 6, r.size.y + 12), Color.WHITE)
+		meter.draw_string(ThemeDB.fallback_font, r.position + Vector2(0, -10), "Power", HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
+	elif f.state == "reel" or f.state == "lift":
+		var w := 420.0
+		var r := Rect2(vs.x / 2 - w / 2, vs.y - 130, w, 20)
+		meter.draw_rect(r.grow(3), Color(0, 0, 0, 0.6))
+		meter.draw_rect(r, Color(0.2, 0.25, 0.3))
+		meter.draw_rect(Rect2(r.position.x + f.BAND[0] * w, r.position.y, (f.BAND[1] - f.BAND[0]) * w, r.size.y), Color(0.56, 0.82, 0.62, 0.55))
+		var tc := Color("#e2583e") if f.tension > f.BAND[1] else Color.WHITE
+		var x := r.position.x + clampf(f.tension, 0, 1) * w
+		meter.draw_rect(Rect2(x - 3, r.position.y - 5, 6, r.size.y + 10), tc)
+		meter.draw_string(ThemeDB.fallback_font, r.position + Vector2(0, -8), "Tension", HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
+		var p := Rect2(r.position.x, r.position.y + 34, w, 12)
+		meter.draw_rect(p.grow(2), Color(0, 0, 0, 0.6))
+		meter.draw_rect(Rect2(p.position, Vector2(clampf(f.progress, 0, 1) * w, p.size.y)), Color("#f6c86d"))
+		meter.draw_string(ThemeDB.fallback_font, p.position + Vector2(w + 8, 11), "Line in", HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
+		var note := f.fight_note()
+		if not note.is_empty():
+			meter.draw_string(ThemeDB.fallback_font, Vector2(vs.x / 2 - 220, r.position.y - 34), note[0], HORIZONTAL_ALIGNMENT_CENTER, 440, 26, Color("#ffcf6e") if note[1] else Color.WHITE)

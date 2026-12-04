@@ -1,0 +1,432 @@
+{
+ "Bluegill": [
+  "worms",
+  "bread"
+ ],
+ "Tilapia": [
+  "bread",
+  "worms"
+ ],
+ "Largemouth Bass": [
+  "lure",
+  "worms",
+  "rubberworm"
+ ],
+ "Channel Catfish": [
+  "hotdog",
+  "worms"
+ ],
+ "Old Whiskers": [
+  "hotdog"
+ ],
+ "Mullet": [
+  "bread"
+ ],
+ "Peacock Bass": [
+  "lure",
+  "rubberworm"
+ ],
+ "Snook": [
+  "shrimp",
+  "lure"
+ ],
+ "Tarpon": [
+  "shrimp"
+ ],
+ "The Bridge Troll": [
+  "shrimp"
+ ],
+ "Bowfin": [
+  "worms",
+  "lure",
+  "rubberworm"
+ ],
+ "The Lunker of the 7th": [
+  "lure",
+  "rubberworm"
+ ],
+ "Goldfish": [
+  "bread"
+ ],
+ "Koi": [
+  "bread"
+ ],
+ "Butterfly Koi": [
+  "bread"
+ ],
+ "Mr. Chairman": [
+  "bread"
+ ],
+ "American Eel": [
+  "worms",
+  "hotdog"
+ ],
+ "Walking Catfish": [
+  "worms",
+  "hotdog"
+ ],
+ "Baby Gator": [
+  "hotdog"
+ ],
+ "The Sewer King": [
+  "hotdog"
+ ],
+ "Giant Tilapia": [
+  "bread"
+ ],
+ "Jack Crevalle": [
+  "lure",
+  "shrimp"
+ ],
+ "Snook XL": [
+  "shrimp",
+  "lure"
+ ],
+ "Glowing Bass": [
+  "lure",
+  "rubberworm"
+ ],
+ "Reactor Goliath": [
+  "shrimp"
+ ],
+ "Blue Crab": [
+  "hotdog",
+  "shrimp"
+ ],
+ "Stingray": [
+  "shrimp"
+ ],
+ "Parking Lot Tarpon": [
+  "shrimp"
+ ],
+ "Sewer Rat": [
+  "hotdog"
+ ],
+ "Redfish": [
+  "shrimp"
+ ],
+ "Florida Gar": [
+  "lure",
+  "shrimp"
+ ],
+ "Burmese Python": [
+  "hotdog"
+ ],
+ "Oscar": [
+  "worms"
+ ],
+ "Pacu": [
+  "bread"
+ ],
+ "The Volcano Pacu": [
+  "bread"
+ ],
+ "Grass Carp": [
+  "bread"
+ ],
+ "Escaped Koi": [
+  "bread"
+ ],
+ "The Board President": [
+  "bread"
+ ],
+ "Bullseye Snakehead": [
+  "lure",
+  "rubberworm"
+ ],
+ "The Runway Gar": [
+  "hotdog",
+  "shrimp"
+ ],
+ "Mangrove Snapper": [
+  "shrimp",
+  "squid"
+ ],
+ "Ladyfish": [
+  "lure",
+  "shrimp"
+ ],
+ "Mayan Cichlid": [
+  "worms",
+  "bread"
+ ],
+ "The Night Manager": [
+  "shrimp",
+  "lure"
+ ],
+ "Pinfish": [
+  "bread",
+  "worms"
+ ],
+ "Spotted Seatrout": [
+  "shrimp",
+  "lure"
+ ],
+ "Sheepshead": [
+  "shrimp"
+ ],
+ "Barracuda": [
+  "lure"
+ ],
+ "Bonnethead Shark": [
+  "squid",
+  "shrimp"
+ ],
+ "The Gray Ghost": [
+  "shrimp"
+ ],
+ "The Dock Monster": [
+  "squid",
+  "hotdog"
+ ],
+ "Mahi-Mahi": [
+  "squid",
+  "lure"
+ ],
+ "Kingfish": [
+  "squid"
+ ],
+ "Blackfin Tuna": [
+  "squid",
+  "lure"
+ ],
+ "Sailfish": [
+  "squid"
+ ],
+ "Bull Shark": [
+  "squid",
+  "hotdog"
+ ],
+ "Goliath Grouper": [
+  "squid"
+ ],
+ "Old Glory": [
+  "squid"
+ ],
+ "Ol' Sawtooth": [
+  "squid"
+ ],
+ "Platinum Ogon Koi": [
+  "bread"
+ ],
+ "Silver Arowana": [
+  "lure"
+ ],
+ "The Golden Arowana": [
+  "lure"
+ ],
+ "The Mayor's Pet": [
+  "hotdog"
+ ],
+ "Yellow Perch": [
+  "worms"
+ ],
+ "Black Crappie": [
+  "worms",
+  "lure"
+ ],
+ "Smallmouth Bass": [
+  "lure",
+  "worms",
+  "rubberworm"
+ ],
+ "Walleye": [
+  "worms",
+  "lure"
+ ],
+ "Muskellunge": [
+  "lure"
+ ],
+ "The Mayor": [
+  "lure"
+ ],
+ "White Bass": [
+  "lure",
+  "worms"
+ ],
+ "Skipjack Herring": [
+  "lure"
+ ],
+ "Freshwater Drum": [
+  "worms",
+  "shrimp"
+ ],
+ "Sauger": [
+  "worms",
+  "lure"
+ ],
+ "Striped Bass": [
+  "lure",
+  "squid"
+ ],
+ "Flathead Catfish": [
+  "hotdog",
+  "worms"
+ ],
+ "Old Rivet": [
+  "hotdog"
+ ],
+ "Common Carp": [
+  "bread"
+ ],
+ "Longnose Gar": [
+  "lure"
+ ],
+ "Paddlefish": [
+  "worms"
+ ],
+ "Lake Sturgeon": [
+  "worms"
+ ],
+ "The Viaduct Ghost": [
+  "worms"
+ ],
+ "Rainbow Trout": [
+  "worms",
+  "bread"
+ ],
+ "Creek Chub": [
+  "worms",
+  "bread"
+ ],
+ "Brown Trout": [
+  "lure",
+  "worms"
+ ],
+ "Brook Trout": [
+  "worms"
+ ],
+ "The Foreman": [
+  "lure"
+ ],
+ "Mirror Carp": [
+  "bread"
+ ],
+ "The Brewmaster": [
+  "bread"
+ ],
+ "Pumpkinseed": [
+  "worms",
+  "bread"
+ ],
+ "Home Run Henry": [
+  "lure",
+  "rubberworm"
+ ],
+ "Old Founder": [
+  "bread"
+ ],
+ "Bluefish": [
+  "lure",
+  "squid"
+ ],
+ "Black Sea Bass": [
+  "squid",
+  "shrimp"
+ ],
+ "Scup": [
+  "worms",
+  "squid"
+ ],
+ "Atlantic Mackerel": [
+  "lure"
+ ],
+ "Winter Flounder": [
+  "worms"
+ ],
+ "The Harbormaster": [
+  "squid",
+  "lure"
+ ],
+ "Tautog": [
+  "shrimp"
+ ],
+ "Summer Flounder": [
+  "squid",
+  "lure"
+ ],
+ "Spiny Dogfish": [
+  "squid",
+  "hotdog"
+ ],
+ "Atlantic Sturgeon": [
+  "worms"
+ ],
+ "The Toll Taker": [
+  "lure",
+  "squid"
+ ],
+ "Northern Searobin": [
+  "squid",
+  "worms"
+ ],
+ "Conger Eel": [
+  "hotdog",
+  "squid"
+ ],
+ "Atlantic Cod": [
+  "squid",
+  "shrimp"
+ ],
+ "The Fishmonger": [
+  "squid"
+ ],
+ "False Albacore": [
+  "lure"
+ ],
+ "Atlantic Bonito": [
+  "lure"
+ ],
+ "Pollock": [
+  "lure",
+  "squid"
+ ],
+ "The Stowaway": [
+  "squid"
+ ],
+ "White Perch": [
+  "worms",
+  "shrimp"
+ ],
+ "Mummichog": [
+  "bread",
+  "worms"
+ ],
+ "The Big Flush": [
+  "hotdog"
+ ],
+ "Cunner": [
+  "shrimp",
+  "worms"
+ ],
+ "The Commuter": [
+  "shrimp"
+ ],
+ "Golden Shiner": [
+  "bread",
+  "worms"
+ ],
+ "The Penthouse": [
+  "bread"
+ ],
+ "Haddock": [
+  "squid",
+  "worms"
+ ],
+ "Bluefin Tuna": [
+  "squid"
+ ],
+ "The Codfather": [
+  "squid"
+ ],
+ "The Millwright": [
+  "worms"
+ ],
+ "The Commodore": [
+  "lure",
+  "rubberworm"
+ ],
+ "The Gold Reserve": [
+  "bread"
+ ]
+}

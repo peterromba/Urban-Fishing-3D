@@ -1,0 +1,46 @@
+# Urban Fishing 3D
+
+A 3D prototype of [Urban Fishing](https://github.com/Paulrizzoli/urban-fishing), made in Godot 4.4 (the same version as the 2D game). Walk around Port Mullet in 3D and fish its ponds, canals, river and bay with the 2D game's fishing rules.
+
+## Open it
+
+1. Download **Godot 4.4.1** (the standard version, not .NET) from https://godotengine.org/download/archive/4.4.1-stable/ and unzip it.
+2. In the Project Manager, click **Import**, pick this folder's `project.godot`, and click **Import & Edit**. The first import takes a minute (the fish models).
+3. Press **F5** to play.
+
+It uses the Forward+ renderer, so it needs a graphics card with Vulkan (almost any PC from the last ten years).
+
+## Controls
+
+| What | Keyboard and mouse | Controller |
+|---|---|---|
+| Walk (Shift to run) | WASD / arrows | Left stick |
+| Look around | Mouse (click to grab it, Esc to let go) | Right stick |
+| Zoom | Scroll wheel | |
+| Cast, cast again at the right power, strike, hold to reel, lift | F / Space | A / RT |
+| Move the cast marker while aiming | WASD | Left stick |
+| Twitch the lure, pull against a fish | A / D | Left stick |
+| Reel your line in | Backspace | B |
+| Switch bait | B | X |
+| Journal | J | Back |
+| Help | H | |
+| Full screen | F11 | |
+
+## What's in it
+
+- **Port Mullet, the whole town**, built tile for tile from the 2D game's map (`scripts/town.gd` is a copy of the 2D `town.gd`, Port Mullet only): the neighborhoods and Maple Park Pond, Lou's, the golf course, the office park, Mullet Canal, the power station, Sunsplash Jungle, Heron Lakes, the airport, downtown with its towers, the marina, Mullet Beach, the pier and Bird Key. `scripts/town_3d.gd` turns the tiles into ground, curbs, banks, water, bridges, docks, buildings, palms, fences and street lamps.
+- **Fishing**, ported from the 2D game's `fishing.gd`: fish shadows swimming in every spot, aiming and cast power, quiet casts and splashy ones that spook fish, twitching, taps, nibbles, legends' fake-outs, the hookset (solid or barely hooked), and the reel fight with jumpers, runners, bulldogs and thrashers, the drag slipping, the last surge and lifting the fish out.
+- **The Blender fish and junk models** from the 2D repo's `tools/blender` scripts, for every catch in Port Mullet. You see the hooked fish under the water and jumping, and on the catch card.
+- **The 2D game's fish data, sounds and day/night clock**: all 17 Port Mullet spots and their fish (some only bite at night or at dawn and dusk), bait preferences, catch values and the journal.
+
+## Not in it yet
+
+Shops and money (catches show what they're worth at Lou's but you can't sell them), the cooler limit, rod upgrades, home-made lures, the kayak and skiff (so no offshore fishing), manholes, the king tide, guards and sneaking, the story, weather and saving. The other two towns aren't built.
+
+## Files
+
+- `scripts/`: the game. `main.gd` sets things up, `town.gd` is the map, `town_3d.gd` builds it in 3D, `player.gd` is you and the camera, `fishing.gd` is the fishing, `hud.gd` the screen, `fish_models.gd` loads the fish.
+- `data/`: the 2D game's fish, bait and rod data (Port Mullet only), and `fish_models.json`, which model each fish uses.
+- `models/`: the fish and junk models. They're the 2D repo's Blender models (from `urban-fishing-3d-models-v0.9.52.zip`), slimmed down from about 2 MB to about 250 KB each by `tools/slim_glb.py` (smaller textures) and [gltfpack](https://github.com/zeux/meshoptimizer) (`-si 0.3 -noq -kn -km -ke`, fewer triangles).
+- `audio/`: the 2D game's sound effects and ambience.
+- `tools/shots.gd`: takes screenshots of the prototype for checking how it looks (`godot --path . res://tools/shots.tscn -- <folder>`).

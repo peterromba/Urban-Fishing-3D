@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cpvu5qo7hu6js"
+path="res://.godot/imported/carp_Eye0RImg.jpg-c1ab5582f5d5562357e16210b63c9a0b.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "f8eeb5368a5d9da2a4c87adaae291642"
+}
+
+[deps]
+
+source_file="res://models/fish/carp_Eye0RImg.jpg"
+dest_files=["res://.godot/imported/carp_Eye0RImg.jpg-c1ab5582f5d5562357e16210b63c9a0b.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1
