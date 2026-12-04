@@ -1,8 +1,9 @@
 class_name Story
 extends RefCounted
 ## From the 2D game's story.gd and unlocks.gd: Act I (Lou's note: Chad Brickell wants $5,000 or the shop),
+## Act II (Trent Marlowe, the TV angler with the megastore downtown), the Mullet Bay Slam at the marina,
 ## Lou's early tips, his daily orders' tips, and the sneaking lesson. All state lives in Game.S.
-## Act II (Trent Marlowe) needs the boats and the marina, so it comes with them.
+## The 2D game's story ends with Act II, and all of it happens in Port Mullet.
 
 const DEBT := 5000
 ## The day Chad Brickell turns up at Lou's with the note and the story starts.
@@ -39,14 +40,45 @@ const SAGA := [
 		"done": "You slap the photo on the counter. Chad stares at it for a long time. Then he tears up the note, gets back into his boat shoes, and moves to Ohio." },
 ]
 
+const ACT2 := [
+	{},
+	{ "t": "The Reel Deal", "goal": "Catch a fish in Mullet Bay, off the pier or the seawall downtown", "kind": "spot", "spot": 14, "reward": 150,
+		"intro": ["Lou has a TV bolted over the counter now. A man with very white teeth and a shirt covered in sponsor logos holds a bass up to the camera. \"I'm Trent Marlowe, and this is REEL DEAL. This week: Port Mullet, Florida. Small town. Small fish. Small-time bait shop.\"",
+			"\"He opened a megastore downtown,\" Lou says. \"FINTASTIC. Forty aisles. He says on TV that our legends were made up by a guy who sells worms.\"",
+			"\"Downtown's south of the airport, down Canal Road. Go see the bay. Catch something off the Municipal Pier so I can tell people we fish downtown too.\""],
+		"done": "Lou tapes your pier photo next to the register. \"Downtown fish. See? We go everywhere.\" He hands you $150 out of the till." },
+	{ "t": "The Golden Arowana", "goal": "Catch the Golden Arowana in the Marlowe Tower pool", "kind": "catch", "fish": "The Golden Arowana", "reward": 400, "rep": 10,
+		"intro": ["Trent's back on TV, standing at a reflecting pool at the foot of a glass tower. \"MARLOWE TOWER. And in my pool, the rarest fish in Florida: a Golden Arowana. Forty thousand dollars. No local yokel is ever touching it.\"",
+			"Lou turns the TV off. \"You heard the man.\"",
+			"\"The lobby guard goes home at 10 PM. After that it's one patrol and two cameras. In the daytime a suit gets you past the patrol, but not the lobby guy. Hide in the planters. Arowanas like lures.\""],
+		"done": "The Gazette runs your photo with the arowana on the front page under the headline \"YOKEL.\" Lou has it framed. Somebody slips $400 under the shop door with a note: \"from a Marlowe Tower janitor.\"" },
+	{ "t": "Sea Legs", "goal": "Buy the used skiff at Mullet Bay Marina", "kind": "gear", "gear": "skiff", "reward": 100,
+		"intro": ["\"Trent does his big stuff offshore,\" Lou says. \"Sailfish. Mahi. He's got a boat with three engines and a hot tub.\"",
+			"\"We need a boat. Not a kayak, a boat. The marina on the bay has a used skiff for four-fifty. Buy it and I'll put in a hundred for gas.\""],
+		"done": "Lou walks all the way down to the marina just to look at it. He paints COFFEE CAN on the side and gives you $100 for gas." },
+	{ "t": "The Mullet Bay Slam", "goal": "Win a Mullet Bay Slam at the marina", "kind": "tourney",
+		"intro": ["\"There's a tournament at the marina every seventh day,\" Lou says. \"Trent fishes it every week, on camera, and he wins it every week. On camera.\"",
+			"\"Sign up at the marina before noon on tournament day. Bring your best by 7 PM. Beat him.\""],
+		"done": "Trent has to hand you the trophy on his own show. He smiles so hard a veneer cracks. Lou watches the clip eleven times." },
+	{ "t": "Old Glory", "goal": "Catch Old Glory, the blue marlin, far offshore (daytime)", "kind": "catch", "fish": "Old Glory", "reward": 1000,
+		"intro": ["Trent is furious on TV. \"Next week, LIVE: I land Old Glory. The marlin this whole town brags about. Eleven seasons I've been after her. This is MY week.\"",
+			"Lou stands up. \"Then she's ours. Take the skiff way past the markers, in daylight. Squid, and the biggest rod you can carry. Lou's Bait & Tackle catches her first.\""],
+		"done": "You come in with a photo of Old Glory next to the COFFEE CAN, and you let her go. Trent's live broadcast is forty minutes of empty ocean. Lou wins $1,000 betting against him at the VFW and gives it all to you." },
+]
+
 static func fresh_state() -> Dictionary:
 	return { "saga": { "ch": 0, "done": false, "paid_ch": 0, "left": DEBT, "finished": false, "fin_day": 0 },
+		"act2": { "ch": 0, "done": false, "since": 0, "finished": false }, "trophies": [], "tour": {},
 		"stats": { "catches": 0, "night": 0, "orders": 0, "busts": 0 },
 		"offenses": {}, "order": {}, "park_day": 0, "swept_day": 0, "sneak_lesson": false }
 
 static func saga_cur() -> Dictionary:
 	var ch := int(Game.S.saga.ch)
 	return SAGA[ch] if ch >= 1 and ch < SAGA.size() else {}
+
+static func act2_cur() -> Dictionary:
+	var ch := int(Game.S.act2.ch)
+	return ACT2[ch] if ch >= 1 and ch < ACT2.size() else {}
 
 ## The goal line for the top-left of the screen, or "" when there's no story right now.
 static func goal_text() -> String:
@@ -57,13 +89,15 @@ static func goal_text() -> String:
 		if c.kind == "pay": return "Story: %s (%s of %s)" % [c.goal, Game.money(S.paid_ch), Game.money(c.amt)]
 		if c.kind == "payoff": return "Story: %s, %s left" % [c.goal, Game.money(S.left)]
 		return "Story: " + c.goal
+	var a := act2_cur()
+	if not a.is_empty(): return "Story: head back to Lou's" if Game.S.act2.done else "Act II: " + a.goal
 	if int(S.ch) == 0 and int(Game.S.day) >= NOTE_DAY: return "Lou called. Stop by the shop"
-	if S.finished: return "Act I done. Act II comes with the boats"
+	if S.finished and int(Game.S.act2.ch) == 0 and int(Game.S.day) > int(S.fin_day): return "Lou wants you to see something on TV"
 	return ""
 
-static func _complete() -> void:
-	if Game.S.saga.done: return
-	Game.S.saga.done = true
+static func _complete(which := "saga") -> void:
+	if Game.S[which].done: return
+	Game.S[which].done = true
 	Game.save_game()
 
 ## Every catch, kept or let go: does it finish a story chapter?
@@ -72,6 +106,9 @@ static func on_catch(c: Dictionary) -> void:
 	if not c1.is_empty() and not Game.S.saga.done and not c.junk:
 		if (c1.kind == "catch" and c.n == c1.fish) or (c1.kind == "mutant" and c.get("mutant", false) and int(c.spot) == 6) or (c1.kind == "big" and c.w > c1.lb):
 			_complete()
+	var a := act2_cur()
+	if not a.is_empty() and not Game.S.act2.done:
+		if (a.kind == "catch" and c.n == a.fish) or (a.kind == "spot" and int(c.spot) == int(a.spot) and not c.junk): _complete("act2")
 	Game.S.stats.catches += 1
 	if Game.darkness() > 0.3: Game.S.stats.night += 1
 
@@ -80,6 +117,10 @@ static func check() -> void:
 	var c := saga_cur()
 	if not c.is_empty() and not S.done:
 		if (c.kind == "pay" and S.paid_ch >= c.amt) or (c.kind == "payoff" and S.left <= 0): _complete()
+	var a := act2_cur()
+	if not a.is_empty() and not Game.S.act2.done:
+		if (a.kind == "gear" and Game.S.gear.has(a.gear)) or (a.kind == "tourney" and Game.S.trophies.any(func(t): return int(t.place) == 1 and int(t.day) >= int(Game.S.act2.since))):
+			_complete("act2")
 
 ## Puts up to n dollars in Lou's coffee can.
 static func pay(n: int) -> void:
@@ -91,6 +132,11 @@ static func pay(n: int) -> void:
 
 ## If Lou has a story beat waiting, returns its page (and moves the story on). Otherwise [].
 static func scene() -> Array:
+	var r := _saga_scene()
+	if r.is_empty(): r = _act2_scene()
+	return r
+
+static func _saga_scene() -> Array:
 	var S: Dictionary = Game.S.saga
 	if S.finished: return []
 	if int(S.ch) == 0:
@@ -119,14 +165,55 @@ static func _card(prev: int, next: int) -> Array:
 		parts.append(["goal", "Goal: " + SAGA[next].goal + "  ·  %s still owed" % Game.money(S.left)])
 	else:
 		parts.append(["p", "Lou hangs your photo next to his tarpon. The sign out front gets repainted: LOU'S BAIT, TACKLE & LEGENDS. Mullet Pointe Luxury Residences is never built. The coffee can stays on the counter, empty, for luck."])
-		parts.append(["sub", "That's Act I. Act II, with Trent Marlowe, comes with the boats."])
+		parts.append(["sub", "That's Act I. Come back tomorrow: somebody downtown has been saying things about Lou on television."])
+	return parts
+
+static func _act2_scene() -> Array:
+	var A: Dictionary = Game.S.act2
+	if not Game.S.saga.finished or A.finished: return []
+	if int(A.ch) == 0:
+		if int(Game.S.day) <= int(Game.S.saga.fin_day): return []
+		A.ch = 1; A.done = false; A.since = Game.S.day; Game.save_game()
+		return _act2_card(0, 1)
+	check()
+	if not A.done: return []
+	var prev := int(A.ch)
+	var c: Dictionary = ACT2[prev]
+	if c.has("reward"): Game.S.cash += int(c.reward)
+	if c.has("rep"): Game.S.rep += int(c.rep)
+	A.ch = prev + 1; A.done = false; A.since = Game.S.day
+	if int(A.ch) >= ACT2.size(): A.finished = true
+	else: check()    # Sea Legs is done already if you bought the skiff before
+	Game.save_game()
+	return _act2_card(prev, 0 if A.finished else int(A.ch))
+
+static func _act2_card(prev: int, next: int) -> Array:
+	var parts := []
+	if next: parts += [["h3", "Act II · Chapter %d of %d" % [next, ACT2.size() - 1]], ["h2", ACT2[next].t]]
+	else: parts += [["h3", "Act II · The end"], ["h2", "The real deal"]]
+	if prev: parts.append(["quote", ACT2[prev].done])
+	if next:
+		for p in ACT2[next].intro: parts.append(["p", p])
+		var g: String = "Goal: " + ACT2[next].goal
+		if Game.S.act2.done: g += "  ·  already done! Talk to Lou again"
+		parts.append(["goal", g])
+	else:
+		parts.append(["p", "REEL DEAL is cancelled after the Old Glory episode. FINTASTIC! closes its doors. A week later, Trent Marlowe walks into Lou's in a plain T-shirt and asks if there's any work."])
+		parts.append(["p", "Lou hands him an apron that says TRENT and points at the shrimp tank."])
+		parts.append(["sub", "That's the end of the story. The town, the bay and every legend in the journal are still out there."])
 	return parts
 
 ## The "Lou's note" tab: where the story stands and the coffee can. Rows of [kind, text].
 static func note_parts() -> Array:
 	var S: Dictionary = Game.S.saga
 	var c := saga_cur()
-	if S.finished: return [["p", "The note is torn up and framed above the register, next to a photo of Chad's moving truck."]]
+	if S.finished:
+		var out := [["p", "The note is torn up and framed above the register, next to a photo of Chad's moving truck."]]
+		var a := act2_cur()
+		if Game.S.act2.finished: out += [["p", "Next to it: a framed REEL DEAL cancellation letter, and a name tag that says TRENT."], ["sub", "Both acts done. Every legend in the journal is still out there."]]
+		elif not a.is_empty(): out.append(["goal", "Act II, chapter %d: %s · %s" % [int(Game.S.act2.ch), a.t, "done! Come back to the counter" if Game.S.act2.done else a.goal]])
+		else: out.append(["sub", "Lou keeps glancing at the TV over the counter. Come back tomorrow."])
+		return out
 	if c.is_empty(): return [["sub", "Lou's counting the till and humming. Business as usual."]]
 	var paid := DEBT - int(S.left)
 	return [["goal", "Chapter %d: %s · %s" % [int(S.ch), c.t, "done! Come back to the counter" if S.done else goal_text().trim_prefix("Story: ")]],
@@ -211,3 +298,110 @@ static func order_tip(o: Dictionary) -> String:
 			var score := float(f.r) + (1000.0 if spot_easy(sid) else 0.0)
 			if Game.order_match(o, { "n": f.n, "junk": false, "w": float(f.w[1]) * 0.8, "spot": sid }) and (best.is_empty() or score > best[0]): best = [score, how_to_catch(f, sid)]
 	return "" if best.is_empty() else best[1]
+
+# ---------- the Mullet Bay Slam: every seventh day at the marina (from the 2D game) ----------
+const TFMT := { "big": ["Big Fish", "Heaviest single fish wins."], "bag": ["Three-Fish Bag", "Your three heaviest fish, added up."], "junk": ["Junk Jamboree", "The three most valuable pieces of junk. Lou's idea."] }
+const RIVALS := [["Trent Marlowe", 1.45], ["Big Earl", 1.1], ["Rosa Delgado", 1.0], ["Kyle from the Jet Ski Place", 0.7]]
+
+static func tour_day(d: int) -> bool: return d % 7 == 6
+static func tour_fmt(d: int) -> String: return ["big", "bag", "junk"][int(d / 7.0) % 3]
+static func ordinal(n: int) -> String: return str(n) + ("st" if n == 1 else "nd" if n == 2 else "rd" if n == 3 else "th")
+static func fmt_score(fmt: String, v: float) -> String: return Game.money(v) if fmt == "junk" else "%.1f lb" % v
+
+static func tour_state() -> Dictionary:
+	if Game.S.tour.is_empty() or int(Game.S.tour.day) != int(Game.S.day):
+		Game.S.tour = { "day": Game.S.day, "signed": false, "at": 0.0, "done": false, "place": 0 }
+	return Game.S.tour
+
+## The fish in your cooler caught today after you signed up, in the format's order (best first).
+static func _entries(fmt: String) -> Array:
+	var S: Dictionary = Game.S
+	var at: float = float(S.tour.at) if not S.tour.is_empty() and int(S.tour.day) == int(S.day) else 1e12
+	var mine: Array = S.cooler.filter(func(c): return int(c.get("day", 0)) == int(S.day) and float(c.get("tm", -1.0)) >= at and bool(c.junk) == (fmt == "junk"))
+	if fmt == "junk": mine.sort_custom(func(x, y): return float(x.value) > float(y.value))
+	else: mine.sort_custom(func(x, y): return float(x.w) > float(y.w))
+	return mine.slice(0, 1 if fmt == "big" else 3)
+
+static func tour_score(fmt: String) -> float:
+	var v := 0.0
+	for c in _entries(fmt): v += float(c.value) if fmt == "junk" else float(c.w)
+	return v
+
+## The fish that count for today's Slam, while you're signed up and haven't weighed in. Selling
+## everything at Lou's leaves these in your cooler.
+static func slam_fish() -> Array:
+	var S: Dictionary = Game.S
+	if S.tour.is_empty() or int(S.tour.day) != int(S.day) or not S.tour.get("signed", false) or S.tour.get("done", false): return []
+	return _entries(tour_fmt(int(S.day)))
+
+static func rival_scores(day: int, fmt: String) -> Array:
+	var n := int(day / 7.0)
+	var base: float = 22.0 + n * 9 if fmt == "junk" else 14.0 + n * 6 if fmt == "bag" else 7.0 + n * 3.5
+	var out := []
+	for i in RIVALS.size():
+		var v: float = base * RIVALS[i][1] * (0.65 + Town.hash2(day * 7 + i, 31) * 0.7)
+		out.append({ "n": RIVALS[i][0], "v": float(roundi(v)) if fmt == "junk" else snappedf(v, 0.1) })
+	return out
+
+## A line for the top-left of the screen on Slam days (and the afternoon before), or "".
+static func tour_chip() -> String:
+	var d := int(Game.S.day)
+	var h := Game.hour()
+	if tour_day(d + 1) and h >= 12: return "Mullet Bay Slam tomorrow: " + TFMT[tour_fmt(d + 1)][0]
+	if not tour_day(d): return ""
+	var ts: Dictionary = Game.S.tour if not Game.S.tour.is_empty() and int(Game.S.tour.day) == d else {}
+	var fmt := tour_fmt(d)
+	if ts.get("done", false): return "Slam: you placed " + ordinal(int(ts.place)) if int(ts.place) else "Slam: over for today"
+	if ts.get("signed", false): return "Slam (%s): %s. Weigh in at the marina by 7 PM" % [TFMT[fmt][0], fmt_score(fmt, tour_score(fmt))]
+	return "Mullet Bay Slam today (%s). Sign up at the marina by noon" % TFMT[fmt][0] if h < 12 else "Slam sign-ups are closed"
+
+## The Slam tab at the marina counter: rows of [kind, text], and what the button can do ("sign", "weigh" or "").
+static func slam_parts() -> Array:
+	var d := int(Game.S.day)
+	if not tour_day(d):
+		var nd := d + ((6 - d % 7) + 7) % 7
+		var f := tour_fmt(nd)
+		return [["p", "The Mullet Bay Slam runs every seventh day. Next one: day %d, %s. %s" % [nd, TFMT[f][0], TFMT[f][1]]],
+			["sub", "Sign up here before noon that day for $20, then go fishing: only fish you catch after you sign up count. Weigh in by 7 PM. Prizes: $400, $150 and $60, plus rep."]]
+	var ts := tour_state()
+	var fmt := tour_fmt(d)
+	if ts.done: return [["p", ("You finished %s today." % ordinal(int(ts.place)) if int(ts.place) else "You didn't weigh anything in today.") + " The next Slam is in a week."]]
+	if not ts.signed:
+		if Game.hour() >= 12: return [["sub", "Sign-ups closed at noon. Trent is already doing interviews by the scale."]]
+		return [["p", "Today's format: %s. %s" % [TFMT[fmt][0], TFMT[fmt][1]]], ["sub", "Entry is $20. Only fish you catch after you sign up count, so sign up first and then go fishing. Keep them in your cooler."], ["btn", "sign"]]
+	return [["p", "You're signed up. Format: %s. %s" % [TFMT[fmt][0], TFMT[fmt][1]]],
+		["p", "Your score: %s   ·   Weigh-in closes 7:00 PM   ·   Trent says: \"Cute.\"" % fmt_score(fmt, tour_score(fmt))],
+		["sub", "Weighing in ends your Slam for today. Your fish stay in your cooler afterward."], ["btn", "weigh"]]
+
+static func sign_up() -> bool:
+	if not tour_day(int(Game.S.day)) or Game.hour() >= 12 or Game.S.cash < 20: return false
+	var ts := tour_state()
+	if ts.signed: return false
+	ts.signed = true; ts.at = Game.S.min; Game.S.cash -= 20; Game.save_game()
+	return true
+
+## Weighs in: places you against Trent and the regulars, pays the prize, and returns the results page.
+static func weigh_in() -> Array:
+	var ts := tour_state()
+	if not ts.signed or ts.done or Game.hour() >= 19: return []
+	var fmt := tour_fmt(int(Game.S.day))
+	var me := tour_score(fmt)
+	var rows := rival_scores(int(Game.S.day), fmt)
+	rows.append({ "n": "You", "v": me, "me": true })
+	rows.sort_custom(func(a, b): return a.v > b.v)
+	var place := 0
+	for i in rows.size():
+		if rows[i].get("me", false): place = i + 1
+	ts.done = true; ts.place = place if me > 0 else 0
+	var prize: int = [0, 400, 150, 60, 0, 0][int(ts.place)]
+	var rep: int = [0, 15, 6, 3, 0, 0][int(ts.place)]
+	Game.S.cash += prize; Game.S.rep += rep
+	if int(ts.place): Game.S.trophies.append({ "day": Game.S.day, "fmt": fmt, "place": ts.place, "v": me })
+	check(); Game.save_game()
+	var p := int(ts.place)
+	var out := [["h3", "Mullet Bay Slam · day %d · %s" % [int(Game.S.day), TFMT[fmt][0]]], ["h2", "You won the Slam!" if p == 1 else "You finished " + ordinal(p) if p else "Nothing to weigh"]]
+	for i in rows.size():
+		out.append(["goal" if rows[i].get("me", false) else "p", "%d.  %s  ·  %s" % [i + 1, rows[i].n, fmt_score(fmt, rows[i].v)]])
+	out.append(["quote", "Trent Marlowe hands you the trophy on camera. His smile doesn't move at all." if p == 1 else "Trent waves to the camera with the trophy. The trophy is shaped like Trent." if p else "The weighmaster looks at your cooler, then at you. \"You know this is a fishing tournament?\""])
+	out.append(["p", "Prize: %s and +%d rep. Your fish stay in your cooler." % [Game.money(prize), rep] if prize else "No prize this time. The next Slam is a week from today."])
+	return out

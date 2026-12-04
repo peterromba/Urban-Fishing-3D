@@ -37,6 +37,8 @@ func _run() -> void:
 		await _save_test(); get_tree().quit(); return
 	if "gear" in OS.get_cmdline_user_args():
 		await _gear_test(); get_tree().quit(); return
+	if "act2" in OS.get_cmdline_user_args():
+		await _act2_test(); get_tree().quit(); return
 	if "pose" in OS.get_cmdline_user_args():
 		await _pose_test(); get_tree().quit(); return
 	if "boats" in OS.get_cmdline_user_args():
@@ -382,3 +384,49 @@ func _pose_test() -> void:
 	f.cancel(); await _wait(10)
 	Game.S.gear["flashlight"] = 1; Game.S.gear["waders"] = 1
 	_view(Vector2(48.0, 64.0), PI / 2, PI - 0.5, -0.12, 3.2); await _wait(20); await _shot("ps-14-drain-waders")
+
+## Act II, start to finish: the TV at Lou's, each chapter's card, the Slam at the marina, the end.
+func _act2_test() -> void:
+	var S := Game.S
+	var sh: Shop = main.hud.shop
+	S.bait_tip = true; S.sneak_lesson = true; S.cash = 600
+	S.saga.ch = 7; S.saga.finished = true; S.saga.fin_day = 8; S.day = 9; S.min = 11 * 60.0
+	var cs: Vector2 = main.lous.counter_spot()
+	print("goal before: ", Story.goal_text())
+	_view(cs + Vector2(0, 0.3), -PI / 2, 0.0, -0.25, 4.5); await _wait(10)
+	sh.open(); await _wait(10); await _shot("a2-1-reel-deal")
+	print("act2 ch ", S.act2.ch, " goal: ", Story.goal_text())
+	sh.close(); _view(cs + Vector2(0.6, 1.6), -PI / 2, 0.3, -0.12, 4.5); await _wait(20); await _shot("a2-2-tv")
+	Story.on_catch({ "n": "Snook", "w": 6.0, "spot": 14, "junk": false, "legend": false, "mutant": false })
+	print("ch1 done: ", S.act2.done)
+	sh.open(); await _wait(10); await _shot("a2-3-arowana"); sh.close()
+	Story.on_catch({ "n": "The Golden Arowana", "w": 12.0, "spot": 16, "junk": false, "legend": true, "mutant": false })
+	sh.open(); await _wait(5); sh.close()
+	print("ch ", S.act2.ch, " (sea legs) done: ", S.act2.done, " cash ", S.cash, " rep ", S.rep)
+	S.cash += 500
+	var skiff: Dictionary = Game.gear.filter(func(g): return g.id == "skiff")[0]
+	Game.buy(skiff); Story.check(); print("bought skiff, done: ", S.act2.done)
+	sh.open(); await _wait(10); await _shot("a2-4-slam-chapter"); sh.close()
+	# the Slam: day 13 is a Slam day
+	S.day = 13; S.min = 9 * 60.0; Game.new_order()
+	print("tour day: ", Story.tour_day(13), " fmt ", Story.tour_fmt(13), " chip: ", Story.tour_chip())
+	_view(Boats.MARINA_DOOR, -PI / 2, 0.0, -0.25, 4.5); await _wait(10)
+	sh.open_marina(); sh.tab = "slam"; sh._rebuild(); await _wait(10); await _shot("a2-5-slam-signup")
+	sh._slam_sign(); print("signed: ", S.tour.signed, " cash ", S.cash)
+	S.min = 10 * 60.0
+	S.cooler.append({ "n": "Tarpon", "w": 60.0, "value": 90, "spot": 14, "legend": false, "junk": false, "day": 13, "tm": S.min })
+	S.cooler.append({ "n": "Snook", "w": 9.0, "value": 20, "spot": 14, "legend": false, "junk": false, "day": 13, "tm": S.min })
+	S.cooler.append({ "n": "Mullet", "w": 2.0, "value": 4, "spot": 14, "legend": false, "junk": false, "day": 12, "tm": 600.0 })
+	print("chip: ", Story.tour_chip(), " slam fish: ", Story.slam_fish().map(func(c): return c.n))
+	var kept := Game.sell_all(); print("sell all kept: ", S.cooler.map(func(c): return c.n), " paid ", kept)
+	sh._rebuild(); await _wait(10); await _shot("a2-6-slam-signed")
+	sh._slam_weigh(); await _wait(10); await _shot("a2-7-weigh-in")
+	print("place ", S.tour.place, " trophies ", S.trophies.size(), " act2 done ", S.act2.done)
+	sh.close()
+	_view(cs + Vector2(0, 0.3), -PI / 2, 0.0, -0.25, 4.5); await _wait(10)
+	sh.open(); await _wait(10); await _shot("a2-8-old-glory"); sh.close()
+	Story.on_catch({ "n": "Old Glory", "w": 500.0, "spot": 15, "junk": false, "legend": true, "mutant": false })
+	sh.open(); await _wait(10); await _shot("a2-9-the-end")
+	print("finished: ", S.act2.finished, " goal: '", Story.goal_text(), "'")
+	sh.tab = "note"; sh._rebuild(); sh.close(); sh.open(); sh.tab = "note"; sh._rebuild(); await _wait(10); await _shot("a2-10-note")
+	Game.save_game(); Game.load_game(); print("after reload: act2 ", S.act2, " trophies ", Game.S.trophies)

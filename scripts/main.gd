@@ -273,7 +273,7 @@ func _keep_catch() -> void:
 	hud.close_card(); catch_c = {}
 	if c.is_empty(): return
 	if c.release or Game.cooler_full(): _let_go(c); return
-	Game.S.cooler.append({ "n": c.n, "w": c.w, "value": c.value, "spot": c.spot, "legend": c.legend, "junk": c.junk })
+	Game.S.cooler.append({ "n": c.n, "w": c.w, "value": c.value, "spot": c.spot, "legend": c.legend, "junk": c.junk, "day": Game.S.day, "tm": Game.S.min })
 	Game.S.rep = int(Game.S.rep) + 1
 	hud.say("Into the cooler. Lou pays %s for it." % Game.money(c.value) if not Game.cooler_full() else "Into the cooler. That's it full: sell at Lou's.")
 	_save()

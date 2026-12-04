@@ -20,6 +20,8 @@ var lou: Node3D           # Lou himself
 var lou_head: Node3D
 var body: StaticBody3D
 var lights: Array[OmniLight3D] = []
+var tv: Node3D            # the TV over the counter, from Act II on: Trent Marlowe's REEL DEAL
+var tv_label: Label3D
 var t := 0.0
 
 func build(town_3d: Town3D) -> void:
@@ -31,6 +33,7 @@ func build(town_3d: Town3D) -> void:
 	_inside()
 	_lou()
 	_lights()
+	_tv()
 
 ## Inside Lou's (in tile units), for the camera and the prompts.
 func inside(p: Vector2) -> bool:
@@ -253,6 +256,23 @@ func _lights() -> void:
 		var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#fff8ea"); mat.emission_enabled = true; mat.emission = Color("#fff1d8"); mat.emission_energy_multiplier = 2.0
 		panel.material_override = mat; panel.position = Vector3(l.position.x, CEIL - 0.04, l.position.z); add_child(panel)
 
+## The TV Lou bolts up over the counter in Act II, with REEL DEAL on it.
+func _tv() -> void:
+	tv = Node3D.new(); add_child(tv)
+	tv.position = Vector3(o.x + sz.x / 2 + 1.6, 2.75, o.z + 3.4)
+	var mk := func(size: Vector3, col: Color, pos: Vector3, glow := false) -> void:
+		var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; mi.mesh = b
+		var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.5
+		if glow: m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = 1.4
+		mi.material_override = m; mi.position = pos; tv.add_child(mi)
+	mk.call(Vector3(1.1, 0.68, 0.14), Color("#202326"), Vector3.ZERO)
+	mk.call(Vector3(0.98, 0.56, 0.01), Color("#2e6fa3"), Vector3(0, 0, 0.075), true)
+	mk.call(Vector3(0.05, 0.75, 0.05), Color("#55595e"), Vector3(0, 0.7, -0.02))
+	tv_label = Label3D.new(); tv_label.font_size = 40; tv_label.pixel_size = 0.004; tv_label.outline_size = 8
+	tv_label.modulate = Color("#ffe36e"); tv_label.outline_modulate = Color("#1d3b4f")
+	tv_label.position = Vector3(0, 0, 0.09); tv.add_child(tv_label)
+	tv.visible = false
+
 ## Lou watches you when you come in, and bobs a little.
 func update(dt: float, you: Vector3) -> void:
 	t += dt
@@ -260,3 +280,7 @@ func update(dt: float, you: Vector3) -> void:
 	var want := atan2(d.x, d.z) if Vector2(d.x, d.z).length() < 9.0 else 0.0
 	lou.rotation.y = lerp_angle(lou.rotation.y, clampf(wrapf(want, -PI, PI), -1.2, 1.2), minf(1.0, dt * 3.0))
 	lou_head.position.y = 1.68 + sin(t * 1.6) * 0.01
+	var A: Dictionary = Game.S.act2
+	tv.visible = int(A.ch) >= 1 or A.finished
+	if tv.visible:
+		tv_label.text = "REEL DEAL\nCANCELLED" if A.finished else ["REEL DEAL", "with TRENT\nMARLOWE", "FINTASTIC!\n40 AISLES"][int(t / 3.0) % 3]

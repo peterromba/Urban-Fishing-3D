@@ -64,19 +64,23 @@ func load_game() -> void:
 	if not d is Dictionary: return
 	for k in d:
 		# one level deep for the story and stats, so older saves pick up new fields
-		if S.has(k) and S[k] is Dictionary and d[k] is Dictionary and k in ["saga", "stats"]: S[k].merge(d[k], true)
+		if S.has(k) and S[k] is Dictionary and d[k] is Dictionary and k in ["saga", "stats", "act2"]: S[k].merge(d[k], true)
 		else: S[k] = d[k]
 	# JSON brings every number back as a float; keep the counters whole
 	for k in ["day", "cash", "cooler_cap", "rod", "caught", "worth", "rep", "story_day"]: S[k] = int(S[k])
 	S.dose = float(S.dose)
 	S.min = float(S.min)
 	for k in ["ch", "paid_ch", "left", "fin_day"]: S.saga[k] = int(S.saga[k])
+	for k in ["ch", "since"]: S.act2[k] = int(S.act2[k])
+	if not S.tour.is_empty(): S.tour.day = int(S.tour.day); S.tour.place = int(S.tour.place); S.tour.at = float(S.tour.at)
+	for t in S.trophies: t.day = int(t.day); t.place = int(t.place)
 	for k in S.stats: S.stats[k] = int(S.stats[k])
 	for k in ["park_day", "swept_day"]: S[k] = int(S[k])
 	for k in S.offenses: S.offenses[k] = int(S.offenses[k])
 	if not S.order.is_empty(): S.order.day = int(S.order.day); S.order.i = int(S.order.i)
 	for c in S.cooler:
 		c.spot = int(c.spot); c.value = int(c.value)
+		if c.has("day"): c.day = int(c.day)
 	for n in S.journal: S.journal[n].n = int(S.journal[n].n); S.journal[n].spot = int(S.journal[n].spot)
 	S.boat = bool(S.get("boat", false))
 	if not (S.get("parked") is Dictionary): S.parked = {}
@@ -216,11 +220,14 @@ func sell(c: Dictionary) -> int:
 	S.cooler.erase(c); S.cash += int(c.value)
 	note_story([c])
 	return int(c.value)
+## Everything but the fish that count for today's Mullet Bay Slam, until you weigh in.
 func sell_all() -> int:
+	var hold := Story.slam_fish()
+	var sold: Array = S.cooler.filter(func(c): return not hold.has(c))
 	var total := 0
-	for c in S.cooler: total += int(c.value)
-	note_story(S.cooler)
-	S.cooler.clear(); S.cash += total
+	for c in sold: total += int(c.value)
+	note_story(sold)
+	S.cooler = hold.duplicate(); S.cash += total
 	return total
 
 # ---------- Lou's daily order (as in the 2D game) ----------
