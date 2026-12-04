@@ -289,6 +289,7 @@ func visible_shadow(s: Dictionary) -> bool: return not s.leaving and not s.hooke
 # ---------- the minigame ----------
 func start_cast(pt = null) -> void:
 	if not near_water(): return
+	if Game.cooler_full(): emit_signal("message", "Cooler's full. Sell at Lou's first."); return
 	state = "power"; t = 0.0
 	var p: Vector2 = _open_water_ahead()
 	if pt != null: p = pt

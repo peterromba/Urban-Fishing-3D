@@ -280,6 +280,7 @@ static func wall_h(b: Dictionary) -> float:
 	return 4.0
 
 func _building(st: SurfaceTool, b: Dictionary) -> void:
+	if b.kind == "shop": return   # Lou's is built by scripts/lous.gd, so you can walk in
 	var col := Color(b.color)
 	var x: float = b.x
 	var y: float = b.y
@@ -573,6 +574,7 @@ func _collision() -> void:
 	for y in Town.MH:
 		for x in Town.MW:
 			var t := Town.t_at(x, y)
+			if Lous.RECT.has_point(Vector2i(x, y)): continue   # Lou's has its own walls
 			if t in [T.BLD, T.FENCE, T.HWALL, T.WALL, T.DOOR]: blocked[Town.idx(x, y)] = 1
 			elif is_water(t): blocked[Town.idx(x, y)] = 2
 	# water is on its own layer (2), so it stops you walking in but not the camera

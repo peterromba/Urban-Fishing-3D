@@ -1,9 +1,11 @@
 class_name Hud
 extends CanvasLayer
 ## On-screen bits: the clock and bait, what to press, messages, the cast power meter, the fight meter
-## (tension and how close the fish is), the catch card with the fish's 3D model, the journal and help.
+## (tension and how close the fish is), the catch card with the fish's 3D model, the journal, help and Lou's shop.
 
 var fishing: Fishing
+var lous: Lous
+var shop: Shop
 var top: Label
 var prompt: Label
 var msg: Label
@@ -34,12 +36,13 @@ func _ready() -> void:
 	meter = Control.new(); meter.set_anchors_preset(Control.PRESET_FULL_RECT); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	meter.draw.connect(_draw_meter); root.add_child(meter)
 	_build_card(root)
-	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nJ   journal · H   this help")
+	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy bait and rods\nJ   journal · H   this help")
 	help.visible = true
 	get_tree().create_timer(14.0).timeout.connect(func(): help.visible = false)
 	journal = _panel(root, "")
 	journal_text = journal.get_child(0)
 	journal.visible = false
+	shop = Shop.new(); root.add_child(shop)
 
 func _label(parent: Control, size: int) -> Label:
 	var l := Label.new()
@@ -105,7 +108,9 @@ func show_catch(c: Dictionary) -> void:
 	if c.record and not c.junk: lines.append("New personal best!")
 	if String(c.note) != "": lines.append(String(c.note))
 	lines.append("\nCaught at %s" % Game.spots.get(int(c.spot), { "name": "?" }).name)
-	lines.append("[F] Keep fishing")
+	if c.release: lines.append("[F] Let it go")
+	elif Game.cooler_full(): lines.append("Your cooler's full.  [F] Let it go")
+	else: lines.append("[F] Into the cooler (%d/%d)    [Backspace] Let it go" % [Game.S.cooler.size() + 1, Game.S.cooler_cap])
 	card_body.text = "\n".join(lines)
 	(card.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color("#d9a521") if c.legend else Color("#2b7ea6")
 	card.visible = true
@@ -141,16 +146,17 @@ func _process(dt: float) -> void:
 				var q := Vector2(floori(p.x) + dx + 0.5, floori(p.y) + dy + 0.5)
 				var r := fishing.region_at(q)
 				if r and fishing.is_water(q) and q.distance_to(p) < best: best = q.distance_to(p); spot_name = Game.spots.get(r, { "name": "" }).name
-	top.text = "%s · Day %d\nBait: %s\nCaught: %d · worth %s%s" % [Game.clock_text(), Game.S.day, Game.bait_name(), Game.S.caught, Game.money(Game.S.worth), ("\n" + spot_name) if spot_name != "" else ""]
+	if lous and lous.inside(fishing.ppos()): spot_name = "Lou's Bait & Tackle"
+	top.text = "%s · Day %d\nBait: %s\nCash: %s · Cooler: %d/%d%s" % [Game.clock_text(), Game.S.day, Game.bait_name(), Game.money(Game.S.cash), Game.S.cooler.size(), Game.S.cooler_cap, ("\n" + spot_name) if spot_name != "" else ""]
 	var s := fishing.state
 	match s:
-		"idle": prompt.text = "[F] Cast    [B] Bait    [J] Journal    [H] Help" if fishing.near_water() else ""
+		"idle": prompt.text = "[F] Talk to Lou" if lous and lous.at_counter(fishing.ppos()) else "[F] Cast    [B] Bait    [J] Journal    [H] Help" if fishing.near_water() else ""
 		"power": prompt.text = "[F] Cast when the ring is green    [WASD] Move the marker    [Backspace] Stop"
 		"wait", "tap", "nibble", "fake": prompt.text = "Watch the bobber…    [Hold F] Reel    [A][D] Twitch    [Backspace] Reel in"
 		"bite": prompt.text = "STRIKE! [F]"
 		"reel": prompt.text = "[Hold F] Reel    [A][D] Pull against it    Keep the tension in the band"
 		"lift": prompt.text = "LIFT IT OUT! [F]"
-	if card.visible: prompt.text = ""
+	if card.visible or shop.visible: prompt.text = ""
 	meter.queue_redraw()
 
 func _draw_meter() -> void:

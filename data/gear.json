@@ -1,0 +1,63 @@
+[
+ {
+  "id": "rod1",
+  "n": "Bait-shop special rod",
+  "ds": "Tension builds slower and you reel faster.",
+  "price": 60,
+  "req": null,
+  "rod": 1
+ },
+ {
+  "id": "rod2",
+  "n": "Graphite pro rod",
+  "ds": "Good enough for a legend.",
+  "price": 150,
+  "req": "rod1",
+  "rod": 2
+ },
+ {
+  "id": "rod3",
+  "n": "Surf rod of legend",
+  "ds": "Lou swears it's the one from the photo behind the counter.",
+  "price": 320,
+  "req": "rod2",
+  "rod": 3
+ },
+ {
+  "id": "bait",
+  "n": "Live shrimp",
+  "ds": "Bait. Snook, tarpon and the saltwater crowd love it.",
+  "price": 25
+ },
+ {
+  "id": "lure",
+  "n": "Spinner lure",
+  "ds": "Bait. Bass, peacocks, gar and anything that chases.",
+  "price": 30
+ },
+ {
+  "id": "rubberworm",
+  "n": "Rubber worm",
+  "ds": "Bait. A purple plastic worm with a curly tail. Bass can't leave it alone, and anything that eats worms will try it. It never runs out.",
+  "price": 20
+ },
+ {
+  "id": "hotdog",
+  "n": "Pack of hot dogs",
+  "ds": "Bait. Catfish, gators, pythons and the ugly stuff love them.",
+  "price": 5
+ },
+ {
+  "id": "bread",
+  "n": "Loaf of white bread",
+  "ds": "Bait. Koi, carp, mullet and tilapia can't resist it.",
+  "price": 3
+ },
+ {
+  "id": "cooler",
+  "n": "Bigger cooler",
+  "ds": "Holds 5 more fish. Up to 20.",
+  "price": 50,
+  "multi": true
+ }
+]

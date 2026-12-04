@@ -2,6 +2,7 @@ extends Node3D
 ## The prototype: Port Mullet in 3D, you, the fishing, the sky and the HUD.
 
 var town: Town3D
+var lous: Lous
 var player: Player
 var fishing: Fishing
 var hud: Hud
@@ -9,6 +10,7 @@ var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ShaderMaterial
 var night_t := 0.0
+var catch_c := {}      # the fish on the catch card, waiting to go in the cooler or back
 
 ## Where you start: on the lawn in front of home, looking at Maple Park Pond.
 const START := Vector2(10.0, 11.2)
@@ -16,13 +18,14 @@ const START := Vector2(10.0, 11.2)
 func _ready() -> void:
 	_sky()
 	town = Town3D.new(); add_child(town); town.build()
+	lous = Lous.new(); add_child(lous); lous.build(town)
 	player = Player.new(); add_child(player)
 	player.set_tile_pos(START)
 	fishing = Fishing.new(); fishing.player = player; add_child(fishing)
 	fishing.message.connect(func(t): hud.say(t))
 	fishing.landed.connect(_on_landed)
-	hud = Hud.new(); hud.fishing = fishing; add_child(hud)
-	hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast.")
+	hud = Hud.new(); hud.fishing = fishing; hud.lous = lous; add_child(hud)
+	hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast. Sell your catch at Lou's Bait & Tackle, southeast of the pond.")
 	_apply_time(0.0)
 
 func _sky() -> void:
@@ -82,13 +85,27 @@ func _apply_time(dt: float) -> void:
 		town.water_mat.set_shader_parameter("night", dk)
 
 func _on_landed(c: Dictionary) -> void:
+	catch_c = c
 	hud.show_catch(c)
 
+## The catch card's choice: into the cooler to sell at Lou's, or back in the water.
+func _keep_catch() -> void:
+	var c := catch_c
+	hud.close_card(); catch_c = {}
+	if c.is_empty(): return
+	if c.release or Game.cooler_full(): _let_go(c); return
+	Game.S.cooler.append({ "n": c.n, "w": c.w, "value": c.value, "spot": c.spot, "legend": c.legend, "junk": c.junk })
+	hud.say("Into the cooler. Lou pays %s for it." % Game.money(c.value) if not Game.cooler_full() else "Into the cooler. That's it full: sell at Lou's.")
+func _let_go(c: Dictionary) -> void:
+	hud.close_card(); catch_c = {}
+	if not c.is_empty(): hud.say("You let the %s go." % String(c.n).to_lower() if not c.junk else "You toss it back.")
+
 func _unhandled_input(e: InputEvent) -> void:
+	if hud.shop.visible: return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if e.is_action_pressed("pause"):
-		if hud.card_open(): hud.close_card()
+		if hud.card_open(): _keep_catch()
 		else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if e.is_action_pressed("fullscreen"):
 		var w := get_window()
@@ -99,21 +116,30 @@ func _unhandled_input(e: InputEvent) -> void:
 func _process(dt: float) -> void:
 	_apply_time(dt)
 	var f := fishing
+	lous.update(dt, player.global_position)
+	# inside Lou's the camera stays close, under the ceiling
+	player.max_dist = 4.5 if lous.inside(player.tile_pos()) else 99.0
+	if hud.shop.visible:
+		player.locked = true
+		f.update(dt)
+		return
 	if hud.card_open():
 		player.locked = true
-		if Input.is_action_just_pressed("action") or Input.is_action_just_pressed("cancel"): hud.close_card()
+		if Input.is_action_just_pressed("action"): _keep_catch()
+		elif Input.is_action_just_pressed("cancel"): _let_go(catch_c)
 		f.update(dt)
 		return
 	if Input.is_action_just_pressed("action"):
 		if f.state == "idle":
-			if f.near_water(): f.start_cast()
+			if lous.at_counter(player.tile_pos()): hud.shop.open()
+			elif f.near_water(): f.start_cast()
 			else: hud.say("Walk up to the water's edge to cast.")
 		else: f.action_down()
 	if Input.is_action_just_released("action"): f.action_up()
 	if Input.is_action_just_pressed("cancel") and f.state != "idle":
 		f.cancel(); hud.say("You reel your line in.")
 	if Input.is_action_just_pressed("bait") and f.state == "idle":
-		Game.next_bait(); hud.say("Bait: %s" % Game.bait_name())
+		Game.next_bait(); hud.say("Bait: %s" % Game.bait_name() + ("  (Lou sells more)" if Game.bait_list().size() == 1 else ""))
 	# the arrows: steer the marker while aiming, twitch while waiting, pull in the fight
 	var input := Input.get_vector("left", "right", "up", "down")
 	f.steer = Vector2.ZERO

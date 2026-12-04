@@ -33,6 +33,8 @@ func _run() -> void:
 	await _wait(10)
 	main.hud.help.visible = false
 	Game.S.min = 10 * 60.0
+	if "lou" in OS.get_cmdline_user_args():
+		await _lou(); get_tree().quit(); return
 	if "look" in OS.get_cmdline_user_args():
 		# a quick look at the lighting: downtown by day and the houses at night
 		_view(Vector2(40.5, 112.0), PI / 2, 0.3, -0.25, 20.0); await _wait(30); await _shot("look-day")
@@ -65,3 +67,26 @@ func _run() -> void:
 	Game.S.min = 12 * 60.0
 	_view(Vector2(10.0, 11.2), PI / 2, 0.0, -0.3, 10.0); await _wait(30); await _shot("13-houses-day")
 	get_tree().quit()
+
+## Lou's: outside, inside, the shop's tabs, buying and selling; and the fishing pose up close.
+func _lou() -> void:
+	Game.S.min = 11 * 60.0
+	_view(Vector2(49.0, 35.0), -PI / 2, 0.25, -0.22, 12.0); await _wait(30); await _shot("lou-1-outside")
+	var cs: Vector2 = main.lous.counter_spot()
+	_view(cs + Vector2(0.6, 1.6), -PI / 2, 0.3, -0.3, 4.5); await _wait(30); await _shot("lou-2-inside")
+	_view(cs + Vector2(0, 0.3), -PI / 2, 0.0, -0.25, 4.5); await _wait(20)
+	print("at counter: ", main.lous.at_counter(main.player.tile_pos()), " prompt: ", main.hud.prompt.text)
+	Game.S.cooler.append({ "n": "Largemouth Bass", "w": 3.4, "value": 14, "spot": 1, "legend": false, "junk": false })
+	Game.S.cooler.append({ "n": "Bluegill", "w": 0.4, "value": 3, "spot": 1, "legend": false, "junk": false })
+	main.hud.shop.open(); await _wait(10); await _shot("lou-3-tip")
+	main.hud.shop.tab = "sell"; main.hud.shop._draw(); await _wait(10); await _shot("lou-4-sell")
+	main.hud.shop._sell_all(); print("cash after selling: ", Game.S.cash, " cooler: ", Game.S.cooler.size())
+	main.hud.shop.tab = "gear"; main.hud.shop._draw(); await _wait(10); await _shot("lou-5-gear")
+	var rod1: Dictionary = Game.gear[0]
+	main.hud.shop._buy(rod1); print("bought rod1: ", Game.S.gear.has("rod1"), " rod: ", Game.rod().name, " cash: ", Game.S.cash)
+	var bread: Dictionary = Game.gear.filter(func(g): return g.id == "bread")[0]
+	main.hud.shop._buy(bread); print("bait now: ", Game.S.bait, " baits: ", Game.bait_list().map(func(b): return b.id))
+	main.hud.shop.close()
+	# the fishing pose, from the side
+	_view(Vector2(10.0, 16.35), PI / 2, 1.3, -0.15, 4.0); await _wait(10)
+	main.fishing.start_cast(); await _wait(20); await _shot("lou-6-pose")

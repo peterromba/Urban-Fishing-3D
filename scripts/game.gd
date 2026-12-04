@@ -1,6 +1,6 @@
 extends Node
 ## Autoload "Game": the fishing data from the 2D game, the clock, what you've caught, and the controls.
-## Trimmed down from the 2D game's game.gd: there's no shop, story or saving in this prototype yet.
+## Trimmed down from the 2D game's game.gd: money, the cooler and Lou's gear are in, but no story or saving yet.
 
 const MINUTES_PER_SECOND := 4.0       # one game hour every 15 seconds, as in the 2D game
 const TS := 2.0                       # one 2D tile is 2 m across in 3D
@@ -10,12 +10,14 @@ var baits: Array = []
 var baitpref := {}
 var rods: Array = []
 var fish_models := {}  # fish name -> "fish/bass" etc. under res://models/
+var gear: Array = []   # what Lou sells: rods, baits and the bigger cooler (from the 2D game's gear.json)
 
 ## The game state. The same keys the 2D game uses where they matter for fishing.
 var S := {
 	"day": 1, "min": 6 * 60 + 30.0, "bait": "worms", "rod": 0,
+	"cash": 30, "gear": {}, "cooler": [], "cooler_cap": 5,   # as you start in the 2D game
 	"journal": {},     # fish name -> { w, n, spot, legend }
-	"caught": 0, "worth": 0,
+	"caught": 0, "worth": 0, "bait_tip": false,
 }
 
 func _ready() -> void:
@@ -25,6 +27,7 @@ func _ready() -> void:
 	baitpref = _load_json("res://data/baitpref.json")
 	rods = _load_json("res://data/rod.json")
 	fish_models = _load_json("res://data/fish_models.json")
+	gear = _load_json("res://data/gear.json")
 	_setup_inputs()
 
 func _load_json(path: String) -> Variant:
@@ -53,15 +56,16 @@ func clock_text() -> String:
 	return "%d:%02d %s" % [12 if h % 12 == 0 else h % 12, m, "AM" if h < 12 else "PM"]
 
 # ---------- rod and bait ----------
-## The rod in your hands: { t, r, hook, name, lvl }. Only the garage-sale rod for now.
+## The rod in your hands: { t, r, hook, name, lvl }. The garage-sale rod until you buy a better one at Lou's.
 func rod() -> Dictionary:
 	var lv := int(S.rod)
 	var d: Dictionary = rods[lv]
 	return { "t": float(d.t), "r": float(d.r), "hook": lv * 0.1, "name": d.name, "lvl": lv }
 func rod_level() -> int: return int(S.rod)
 
-## The shop baits (no home-made lures in the prototype). B cycles through them for free.
-func bait_list() -> Array: return baits.filter(func(b): return not b.get("craft", false))
+## The baits you own: worms, plus whatever you've bought at Lou's (no home-made lures in the prototype).
+## B cycles through them. Baits never run out, as in the 2D game.
+func bait_list() -> Array: return baits.filter(func(b): return not b.get("craft", false) and (not b.has("gear") or S.gear.has(b.gear)))
 func bait_name() -> String:
 	for b in baits:
 		if b.id == S.bait: return b.n
@@ -108,3 +112,32 @@ func _setup_inputs() -> void:
 	var rt := InputEventJoypadMotion.new(); rt.axis = JOY_AXIS_TRIGGER_RIGHT; rt.axis_value = 1.0; InputMap.action_add_event("action", rt)
 
 func money(n: float) -> String: return "$%d" % int(round(n))
+
+# ---------- the cooler and Lou's ----------
+const COOLER_MAX := 20
+func cooler_full() -> bool: return S.cooler.size() >= int(S.cooler_cap)
+
+## Buys something from Lou: a rod goes straight in your hands, a bait goes on your hook.
+func buy(g: Dictionary) -> bool:
+	var price: int = int(g.price)
+	if S.cash < price or owns(g) or locked(g): return false
+	S.cash -= price
+	if g.id == "cooler": S.cooler_cap = mini(COOLER_MAX, int(S.cooler_cap) + 5)
+	else: S.gear[g.id] = 1
+	if g.has("rod"): S.rod = maxi(int(S.rod), int(g.rod))
+	for b in baits:
+		if b.get("gear", "") == g.id: S.bait = b.id
+	return true
+func owns(g: Dictionary) -> bool: return int(S.cooler_cap) >= COOLER_MAX if g.id == "cooler" else S.gear.has(g.id)
+func locked(g: Dictionary) -> bool: return g.get("req") != null and not S.gear.has(g.req)
+
+## Sells one thing from the cooler, or everything. Returns what Lou paid.
+func sell(c: Dictionary) -> int:
+	if not S.cooler.has(c): return 0
+	S.cooler.erase(c); S.cash += int(c.value)
+	return int(c.value)
+func sell_all() -> int:
+	var total := 0
+	for c in S.cooler: total += int(c.value)
+	S.cooler.clear(); S.cash += total
+	return total
