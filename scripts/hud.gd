@@ -5,6 +5,8 @@ extends CanvasLayer
 
 var fishing: Fishing
 var lous: Lous
+var guards: Guards
+var goals: Label
 var shop: Shop
 var top: Label
 var prompt: Label
@@ -36,12 +38,15 @@ func _ready() -> void:
 	meter = Control.new(); meter.set_anchors_preset(Control.PRESET_FULL_RECT); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	meter.draw.connect(_draw_meter); root.add_child(meter)
 	_build_card(root)
-	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy bait and rods\nJ   journal · H   this help\nF10 twice   start a new game (the game saves by itself)")
+	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal · H   this help\nF10 twice   start a new game (the game saves by itself)")
 	help.visible = true
 	get_tree().create_timer(14.0).timeout.connect(func(): help.visible = false)
 	journal = _panel(root, "")
 	journal_text = journal.get_child(0)
 	journal.visible = false
+	goals = _label(root, 18)
+	goals.anchor_left = 1; goals.anchor_right = 1; goals.offset_left = -620; goals.offset_right = -18; goals.offset_top = 12
+	goals.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; goals.add_theme_color_override("font_color", Color("#ffe3a3"))
 	shop = Shop.new(); root.add_child(shop)
 
 func _label(parent: Control, size: int) -> Label:
@@ -119,8 +124,8 @@ func close_card() -> void: card.visible = false
 
 static func _lb(w: float) -> String: return ("%.2f" % w) if w < 3 else ("%.1f" % w)
 
-func say(text: String) -> void:
-	msg.text = text; msg_t = 3.5
+func say(text: String, secs := 3.5) -> void:
+	msg.text = text; msg_t = secs
 
 func toggle_help() -> void: help.visible = not help.visible; journal.visible = false
 func toggle_journal() -> void:
@@ -157,11 +162,29 @@ func _process(dt: float) -> void:
 		"reel": prompt.text = "[Hold F] Reel    [A][D] Pull against it    Keep the tension in the band"
 		"lift": prompt.text = "LIFT IT OUT! [F]"
 	if card.visible or shop.visible: prompt.text = ""
+	# the story and Lou's order, top right
+	var gl := []
+	var g := Story.goal_text()
+	if g != "": gl.append(g)
+	var o = Game.cur_order()
+	if o != null: gl.append("Lou's order: done ✓" if Game.S.order.done else "Lou wants: %s (%d/%d)" % [o.s, mini(Game.order_matches().size(), int(o.count)), int(o.count)])
+	goals.text = "\n".join(gl)
+	goals.visible = not help.visible and not journal.visible
 	meter.queue_redraw()
 
 func _draw_meter() -> void:
 	var vs := meter.get_viewport_rect().size
 	var f := fishing
+	# someone's noticed you: a ring that fills up, then you're busted
+	if guards and guards.detect > 0.02 and not shop.visible:
+		var c := Vector2(vs.x / 2, 150)
+		meter.draw_circle(c, 30, Color("#fbf3e2"))
+		meter.draw_arc(c, 30, 0, TAU, 40, Color("#22313a"), 4)
+		var pts := PackedVector2Array([c])
+		for i in 25: pts.append(c + Vector2.from_angle(-PI / 2 + TAU * guards.detect * i / 24.0) * 25)
+		if pts.size() >= 3: meter.draw_colored_polygon(pts, Color("#e2583e") if guards.detect > 0.6 else Color("#f2b134"))
+		meter.draw_string(ThemeDB.fallback_font, c + Vector2(-30, 12), "!" if guards.detect > 0.6 else "?", HORIZONTAL_ALIGNMENT_CENTER, 60, 34, Color("#22313a"))
+		if guards.detect_by != null: meter.draw_string(ThemeDB.fallback_font, c + Vector2(-200, 58), "%s has seen you" % guards.detect_by.who, HORIZONTAL_ALIGNMENT_CENTER, 400, 18)
 	if f.state == "power":
 		var w := 360.0
 		var r := Rect2(vs.x / 2 - w / 2, vs.y - 120, w, 22)

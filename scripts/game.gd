@@ -10,6 +10,8 @@ var baits: Array = []
 var baitpref := {}
 var rods: Array = []
 var fish_models := {}  # fish name -> "fish/bass" etc. under res://models/
+signal new_day
+var orders: Array = []  # Lou's daily orders (the 2D game's orders.json)
 var gear: Array = []   # what Lou sells: rods, baits and the bigger cooler (from the 2D game's gear.json)
 
 ## The game state. The same keys the 2D game uses where they matter for fishing.
@@ -24,7 +26,7 @@ static func fresh() -> Dictionary:
 		"cash": 30, "gear": {}, "cooler": [], "cooler_cap": 5,   # as you start in the 2D game
 		"journal": {},     # fish name -> { w, n, spot, legend }
 		"caught": 0, "worth": 0, "bait_tip": false,
-	}
+	}.merged(Story.fresh_state())
 
 func _ready() -> void:
 	var sp: Dictionary = _load_json("res://data/spots.json")
@@ -34,6 +36,7 @@ func _ready() -> void:
 	rods = _load_json("res://data/rod.json")
 	fish_models = _load_json("res://data/fish_models.json")
 	gear = _load_json("res://data/gear.json")
+	orders = _load_json("res://data/orders.json")
 	_setup_inputs()
 	if not testing: load_game()
 
@@ -52,10 +55,18 @@ func load_game() -> void:
 	if not has_save(): return
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path()))
 	if not d is Dictionary: return
-	for k in d: S[k] = d[k]
+	for k in d:
+		# one level deep for the story and stats, so older saves pick up new fields
+		if S.has(k) and S[k] is Dictionary and d[k] is Dictionary and k in ["saga", "stats"]: S[k].merge(d[k], true)
+		else: S[k] = d[k]
 	# JSON brings every number back as a float; keep the counters whole
 	for k in ["day", "cash", "cooler_cap", "rod", "caught", "worth"]: S[k] = int(S[k])
 	S.min = float(S.min)
+	for k in ["ch", "paid_ch", "left", "fin_day"]: S.saga[k] = int(S.saga[k])
+	for k in S.stats: S.stats[k] = int(S.stats[k])
+	for k in ["park_day", "swept_day"]: S[k] = int(S[k])
+	for k in S.offenses: S.offenses[k] = int(S.offenses[k])
+	if not S.order.is_empty(): S.order.day = int(S.order.day); S.order.i = int(S.order.i)
 	for c in S.cooler:
 		c.spot = int(c.spot); c.value = int(c.value)
 	for n in S.journal: S.journal[n].n = int(S.journal[n].n); S.journal[n].spot = int(S.journal[n].spot)
@@ -71,7 +82,9 @@ func _load_json(path: String) -> Variant:
 
 func _process(dt: float) -> void:
 	S.min += dt * MINUTES_PER_SECOND
-	if S.min >= 1440.0 * S.day: S.day += 1
+	if S.min >= 1440.0 * S.day:
+		S.day += 1
+		new_day.emit()
 
 # ---------- the clock (as in the 2D game) ----------
 func hour() -> float: return fmod(S.min / 60.0, 24.0)
@@ -177,3 +190,59 @@ func sell_all() -> int:
 	for c in S.cooler: total += int(c.value)
 	S.cooler.clear(); S.cash += total
 	return total
+
+# ---------- Lou's daily order (as in the 2D game) ----------
+func cur_order() -> Variant:
+	if S.order.is_empty() or int(S.order.day) != int(S.day): return null
+	return orders[int(S.order.i)]
+func new_order() -> void:
+	var pool := []
+	for i in orders.size():
+		var o: Dictionary = orders[i]
+		var need: String = o.get("need", "")
+		if (need == "" or need == "downtown" or S.gear.has(need)) and order_possible(o): pool.append(i)
+	if pool.is_empty(): pool = [0]
+	# while you're still learning, Lou only asks for things you can catch with what you start with
+	if Story.early():
+		var easy := pool.filter(func(i): return order_easy(orders[i]))
+		if not easy.is_empty(): pool = easy
+	S.order = { "day": S.day, "i": pool.pick_random(), "done": false }
+## True if a common fish on the easy public water fills the order in daylight, on worms or bread.
+func order_easy(o: Dictionary) -> bool:
+	for sid in spots:
+		if not Story.spot_easy(sid): continue
+		for f in spots[sid].fish:
+			if f.get("legend", false) or f.get("release", false) or float(f.r) < 10: continue
+			if f.has("t") and not ("day" in f.t): continue
+			var pref: Variant = baitpref.get(f.n)
+			if pref != null and not ("worms" in pref or "bread" in pref): continue
+			if order_match(o, { "n": f.n, "junk": f.get("junk", false), "w": float(f.w[1]) * 0.8, "spot": sid }): return true
+	return false
+## True if some fish somewhere in town could fill the order.
+func order_possible(o: Dictionary) -> bool:
+	for sid in spots:
+		for f in spots[sid].fish:
+			if order_match(o, { "n": f.n, "junk": f.get("junk", false), "w": 9999.0, "spot": sid }): return true
+	return false
+func order_match(o: Dictionary, c: Dictionary) -> bool:
+	var m: Dictionary = o.match
+	if m.has("name") and c.n != m.name: return false
+	if m.has("has") and not (m.has in c.n): return false
+	if m.has("minw") and (c.junk or c.w < m.minw): return false
+	if m.has("spot") and int(c.spot) != int(m.spot): return false
+	if m.get("nojunk", false) and c.junk: return false
+	return true
+func order_matches() -> Array:
+	var o = cur_order()
+	if o == null: return []
+	return S.cooler.filter(func(c): return order_match(o, c))
+## Hands Lou the cheapest fish that fill today's order. Returns what he paid, or 0.
+func fill_order() -> int:
+	var o = cur_order()
+	if o == null or S.order.done: return 0
+	var m := order_matches()
+	m.sort_custom(func(a, b): return a.value < b.value)
+	if m.size() < o.count: return 0
+	for c in m.slice(0, int(o.count)): S.cooler.erase(c)
+	S.cash += int(o.pay); S.order.done = true; S.stats.orders += 1
+	return int(o.pay)

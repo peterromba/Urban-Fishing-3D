@@ -59,5 +59,23 @@
   "ds": "Holds 5 more fish. Up to 20.",
   "price": 50,
   "multi": true
+ },
+ {
+  "id": "polo",
+  "n": "Golf polo and visor",
+  "ds": "The groundskeeper takes you for a member. Fishing still gets you noticed.",
+  "price": 45
+ },
+ {
+  "id": "lanyard",
+  "n": "Lanyard",
+  "ds": "Walk Sunrise Executive Park on business hours, 8 AM to 6 PM, like you work there.",
+  "price": 35
+ },
+ {
+  "id": "suit",
+  "n": "Thrift-store business suit",
+  "ds": "Walk the Marlowe Tower plaza in business hours, 8 AM to 6 PM, like you work there. The lobby guard still knows better.",
+  "price": 70
  }
 ]

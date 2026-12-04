@@ -1,8 +1,10 @@
 class_name Shop
 extends PanelContainer
-## Lou's counter, from the 2D game's shop: the Sell tab (everything in your cooler, one at a time or all
-## at once) and the Gear tab (rods, baits and a bigger cooler). The first time in, Lou tells you which
-## bait catches what. Works with the mouse, or the arrows / stick and Enter / A.
+## Lou's counter, from the 2D game's shop: Sell (everything in your cooler, one at a time or all at once),
+## Today's order, Gear (rods, baits, a bigger cooler and disguises) and Lou's note (the story's coffee can).
+## The first time in, Lou tells you which bait catches what, and story chapters open here too.
+## It also shows plain pages (getting busted, Lou's sneaking lesson, the park closing).
+## Works with the mouse, or the arrows / stick and Enter / A.
 
 signal closed
 
@@ -10,6 +12,9 @@ const BAIT_TIP := "\"Worms catch a bit of everything. Bread for mullet, tilapia 
 const HELLO := ["What'd you catch?", "Wipe your feet.", "Back again?", "Don't touch the shrimp.", "Tell me it's a big one."]
 
 var tab := "sell"
+var page_parts: Array = []     # a page to show instead of the shop: [[kind, text], ...]
+var page_btn := ""
+var page_then := Callable()    # what the page's button does; closes it if empty
 var hello := ""
 var last_sale := 0
 var list: VBoxContainer
@@ -27,17 +32,27 @@ func _ready() -> void:
 
 func open() -> void:
 	hello = HELLO.pick_random()
-	if not Game.S.bait_tip:
-		tab = "tip"; Game.S.bait_tip = true
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Sound.play("bell", -6.0)
+	var sc := Story.scene()
+	if not sc.is_empty():
+		show_page(sc, "Into the shop", func(): tab = "note"; _draw()); return
+	if not Game.S.bait_tip:
+		tab = "tip"; Game.S.bait_tip = true
+	_draw()
+
+## A page of text with one button, over the game. then runs when you press it (it closes the page if empty).
+func show_page(parts: Array, btn: String, then := Callable()) -> void:
+	page_parts = parts; page_btn = btn; page_then = then; tab = "page"
+	visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_draw()
 
 func close() -> void:
 	visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if tab == "tip": tab = "sell"
+	if tab in ["tip", "page"]: tab = "sell"
 	closed.emit()
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -69,8 +84,22 @@ func _button(text: String, on: Callable, enabled := true, hot := false, parent: 
 func _draw() -> void:
 	for c in body.get_children(): body.remove_child(c); c.queue_free()
 	var S := Game.S
-	_label("LOU'S BAIT & TACKLE · SINCE 1977", 15, Color("#e2583e"))
 	var first: Button = null
+	if tab == "page":
+		for p in page_parts:
+			match p[0]:
+				"h3": _label(String(p[1]).to_upper(), 15, Color("#e2583e"))
+				"h2": _label(p[1], 28)
+				"p": _label(p[1], 18)
+				"quote": _label(p[1], 18, Color("#5a4a3a"))
+				"sub": _label(p[1], 16, Color("#6b6f74"))
+				"goal": _label(p[1], 18, Color("#c8402a"))
+		var gap := Control.new(); gap.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_child(gap)
+		var then := page_then
+		first = _button(page_btn, func(): (then.call() if then.is_valid() else close()), true, true)
+		_focus.call_deferred(first)
+		return
+	_label("LOU'S BAIT & TACKLE · SINCE 1977", 15, Color("#e2583e"))
 	if tab == "tip":
 		# the first time in: Lou's bait lesson
 		_label("\"First time? Listen up.\"", 28)
@@ -84,7 +113,10 @@ func _draw() -> void:
 	_label("\"%s\"" % hello, 28)
 	var tabs := HBoxContainer.new(); tabs.add_theme_constant_override("separation", 8); body.add_child(tabs)
 	var tsell := _button("Sell", func(): tab = "sell"; _draw(), true, tab == "sell", tabs)
+	var torder := _button("Today's order", func(): tab = "order"; _draw(), true, tab == "order", tabs)
 	var tgear := _button("Gear", func(): tab = "gear"; _draw(), true, tab == "gear", tabs)
+	if int(S.saga.ch) > 0: _button("Lou's note", func(): tab = "note"; _draw(), true, tab == "note", tabs)
+	elif tab == "note": tab = "sell"
 	var scroll := ScrollContainer.new(); scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 6); scroll.add_child(list)
@@ -101,6 +133,32 @@ func _draw() -> void:
 			var all := _button("Sell everything for " + Game.money(total), _sell_all, true, true, list)
 			if first == null: first = all
 		_label("Lou pays the same every day.", 15, Color("#6b6f74"), list)
+		if Story.species_got() < Story.SPECIES_EARLY:
+			var tips := Story.lou_tips(3)
+			if not tips.is_empty():
+				_label("Lou: \"Still learning? Here's what's biting on the public water. No gear, no guards.\"", 16, Color("#5a4a3a"), list)
+				for tp in tips: _label(tp, 15, Color("#6b6f74"), list)
+	elif tab == "order":
+		var o = Game.cur_order()
+		if o == null: _label("No order today.", 18, Color("#1d3b4f"), list)
+		elif S.order.done: _label("You filled today's order. Lou: \"Same time tomorrow.\"", 18, Color("#1d3b4f"), list)
+		else:
+			var have := Game.order_matches().size()
+			_label("\"%s\"" % o.t, 22, Color("#5a4a3a"), list)
+			_label("Pays %s, today only. You have %d of %d in your cooler." % [Game.money(o.pay), mini(have, int(o.count)), int(o.count)], 18, Color("#1d3b4f"), list)
+			var tip := Story.order_tip(o)
+			if tip != "": _label("Lou's tip: " + tip, 15, Color("#6b6f74"), list)
+			first = _button("Hand it over" if have >= o.count else "Not enough yet", _fill_order, have >= o.count, true, list)
+	elif tab == "note":
+		for p in Story.note_parts():
+			_label(p[1], 18 if p[0] != "sub" else 15, Color("#c8402a") if p[0] == "goal" else Color("#6b6f74") if p[0] == "sub" else Color("#1d3b4f"), list)
+		var can := mini(int(S.cash), int(S.saga.left))
+		if int(S.saga.left) > 0 and not Story.saga_cur().is_empty():
+			var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); list.add_child(row)
+			var b1 := _button("Pay " + Game.money(mini(50, can)), func(): _pay(50), can >= 1, false, row)
+			_button("Pay " + Game.money(mini(250, can)), func(): _pay(250), can >= 51, false, row)
+			_button("Pay " + Game.money(can), func(): _pay(99999), can >= 1, true, row)
+			if not b1.disabled: first = b1
 	else:
 		_label("Lou's bait chart: " + BAIT_TIP.trim_prefix("\"").trim_suffix("\""), 15, Color("#6b6f74"), list)
 		for g in Game.gear:
@@ -146,6 +204,22 @@ func _sell_all() -> void:
 	if v > 0: Sound.play("cash", -4.0)
 	last_sale = v
 	Game.save_game()
+	_draw()
+
+func _fill_order() -> void:
+	var paid := Game.fill_order()
+	if paid > 0: Sound.play("cash", -4.0); hello = "Lou pays %s. Same time tomorrow." % Game.money(paid)
+	Game.save_game()
+	_draw()
+
+func _pay(n: int) -> void:
+	var was: bool = Game.S.saga.done
+	Story.pay(n)
+	Sound.play("cash", -4.0)
+	if Game.S.saga.done and not was:
+		# that finished the chapter: Lou has the next bit of story
+		var sc := Story.scene()
+		if not sc.is_empty(): show_page(sc, "Back to the counter", func(): tab = "note"; _draw()); return
 	_draw()
 
 func _buy(g: Dictionary) -> void:

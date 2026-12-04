@@ -1,11 +1,16 @@
 extends Node3D
-## The prototype: Port Mullet in 3D, you, the fishing, the sky and the HUD.
+## The prototype: Port Mullet in 3D, you, the fishing, the guards, Lou's, the sky and the HUD.
 
 var town: Town3D
 var lous: Lous
 var player: Player
 var fishing: Fishing
 var hud: Hud
+var guards: Guards
+var watch_zone := -1
+var watch_seen := {}
+var prev_zone := 0
+var prev_pos := Vector2.ZERO
 var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ShaderMaterial
@@ -25,7 +30,9 @@ func _ready() -> void:
 	fishing = Fishing.new(); fishing.player = player; add_child(fishing)
 	fishing.message.connect(func(t): hud.say(t))
 	fishing.landed.connect(_on_landed)
-	hud = Hud.new(); hud.fishing = fishing; hud.lous = lous; add_child(hud)
+	guards = Guards.new(); guards.player = player; guards.fishing = fishing; add_child(guards); guards.setup()
+	guards.busted.connect(_busted)
+	hud = Hud.new(); hud.fishing = fishing; hud.lous = lous; hud.guards = guards; add_child(hud)
 	hud.shop.closed.connect(_save)
 	if Game.S.has("x"):
 		# carry on where you left off
@@ -33,7 +40,67 @@ func _ready() -> void:
 		hud.say("Welcome back. Day %d, %s in your pocket and %d in the cooler." % [Game.S.day, Game.money(Game.S.cash), Game.S.cooler.size()])
 	else:
 		hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast. Sell your catch at Lou's Bait & Tackle, southeast of the pond.")
+	Game.new_day.connect(_on_new_day)
+	if Game.cur_order() == null: Game.new_order()
+	elif Story.early() and not Game.S.order.done and not Game.order_easy(Game.cur_order()): Game.new_order()
+	prev_zone = Guards.zone_at(player.tile_pos()); prev_pos = player.tile_pos(); watch_zone = prev_zone
 	_apply_time(0.0)
+
+func _on_new_day() -> void:
+	Game.new_order()
+	for w in guards.watchers: w.alert = 0.0
+
+## Caught on private ground: a fine that goes up each time, and you're walked back out. Your cooler is safe.
+func _busted(w: Dictionary) -> void:
+	Sound.play("whistle", 0.0, 0.0)
+	fishing.cancel(); hud.close_card(); catch_c = {}
+	var z := int(w.zone)
+	var off: Dictionary = Game.S.offenses
+	off[str(z)] = int(off.get(str(z), 0)) + 1
+	var n: int = off[str(z)]
+	var fine := 10 + 10 * n
+	var paid := mini(int(Game.S.cash), fine)
+	Game.S.cash -= paid; Game.S.stats.busts += 1
+	player.set_tile_pos(guards.exits.get(z, player.tile_pos()))
+	prev_zone = Guards.zone_at(player.tile_pos()); prev_pos = player.tile_pos(); watch_zone = prev_zone
+	_save()
+	var zn: String = guards.znames.get(z, "private property")
+	hud.shop.show_page([["h3", "Busted at " + zn], ["h2", w.who + " spotted you"], ["quote", w.caught],
+		["p", ("You paid a %s fine" % Game.money(fine) if paid >= fine else "You paid what you had, %s, and got a stern look" % Game.money(paid) if paid > 0 else "You were broke, so they let you off with a warning") + " and got walked back out. Your cooler is safe."],
+		["sub", "Offense #%d here. Fines go up each time. Try hiding in bushes, waiting for patrols to turn, or a disguise from Lou's." % n]], "Walk it off")
+
+## Walking into a guarded place: Lou's sneaking lesson the first time, then a line about who's watching and when.
+func _watch_hint() -> void:
+	var z := Guards.zone_at(player.tile_pos())
+	if z == watch_zone: return
+	watch_zone = z
+	var note := Story.watch_note(z)
+	if note == "": return
+	if z in Story.GUARDED_ZONES and not Game.S.sneak_lesson and fishing.state == "idle":
+		Game.S.sneak_lesson = true; Game.save_game()
+		hud.shop.show_page(Story.sneak_lesson(z), "Got it"); return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(watch_seen.get(z, -999.0)) < 90.0: return
+	watch_seen[z] = now
+	hud.say(note, 7.0)
+
+## Sunsplash Jungle: $8 admission from 9 to 6, and staff sweep the park at closing. The restroom is a good place to wait.
+func _park() -> void:
+	var pp := player.tile_pos()
+	var z := Guards.zone_at(pp)
+	var h := Game.hour()
+	if z == 5 and prev_zone != 5 and h >= 9 and h < 18 and int(Game.S.park_day) != int(Game.S.day):
+		if Game.S.cash >= 8: Game.S.cash -= 8; Game.S.park_day = Game.S.day; hud.say("Paid $8 admission. The park closes at 6 PM.")
+		else: player.set_tile_pos(prev_pos); hud.say("Admission is $8. Come back with cash."); pp = prev_pos; z = prev_zone
+	if h >= 18 and h < 18.4 and z == 5 and int(Game.S.swept_day) != int(Game.S.day):
+		Game.S.swept_day = Game.S.day
+		if Town.t_at(floori(pp.x), floori(pp.y)) == Town.T.HIDE: hud.say("Footsteps outside the restroom… then the lights go off.")
+		else:
+			fishing.cancel(); hud.close_card(); catch_c = {}
+			player.set_tile_pos(guards.exits[5]); pp = guards.exits[5]; z = 0
+			hud.shop.show_page([["h3", "Sunsplash Jungle Park · 6:00 PM"], ["h2", "\"The park is now closed!\""], ["quote", "A cheerful teen in a safari hat walks you to the exit and wishes you a jungle-tastic evening."],
+				["sub", "Staff sweep the whole park at closing. They don't check the restroom."]], "Rats")
+	prev_zone = z; prev_pos = pp
 
 func _sky() -> void:
 	var we := WorldEnvironment.new()
@@ -115,6 +182,7 @@ func _new_game() -> void:
 
 func _on_landed(c: Dictionary) -> void:
 	catch_c = c
+	Story.on_catch(c)
 	hud.show_catch(c)
 
 ## The catch card's choice: into the cooler to sell at Lou's, or back in the water.
@@ -153,6 +221,10 @@ func _process(dt: float) -> void:
 	if Game.save_t >= 30.0 and f.state == "idle" and not hud.card_open(): _save()
 	# inside Lou's the camera stays close, under the ceiling
 	player.max_dist = 4.5 if lous.inside(player.tile_pos()) else 99.0
+	if not hud.shop.visible and not hud.card_open():
+		guards.update(dt)
+		_watch_hint()
+		_park()
 	if hud.shop.visible:
 		player.locked = true
 		f.update(dt)

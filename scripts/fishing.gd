@@ -743,7 +743,7 @@ func _land() -> void:
 	Game.S.journal[f.n] = { "w": maxf(w, rec.get("w", 0.0)), "spot": spot, "n": rec.get("n", 0) + 1, "legend": f.get("legend", false) }
 	Game.S.caught += 1; Game.S.worth += value
 	emit_signal("landed", { "n": f.n, "w": w, "value": value, "spot": spot, "legend": f.get("legend", false), "junk": f.get("junk", false),
-		"release": f.get("release", false), "note": f.get("note", ""), "record": is_record, "pull": f.pull, "fish": f })
+		"release": f.get("release", false), "note": f.get("note", ""), "mutant": f.get("mutant", false), "record": is_record, "pull": f.pull, "fish": f })
 
 # =====================================================================
 # 3D drawing
