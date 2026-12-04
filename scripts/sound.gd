@@ -7,6 +7,7 @@ var pool: Array[AudioStreamPlayer] = []
 var last_played := {}
 var amb := {}          # "day", "night", "gulls" -> AudioStreamPlayer
 var reel: AudioStreamPlayer
+var motor: AudioStreamPlayer   # the skiff's outboard, louder and higher the faster you go
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -15,6 +16,16 @@ func _ready() -> void:
 	for k in ["day", "night", "gulls"]:
 		var p := AudioStreamPlayer.new(); p.volume_db = -80; p.stream = _stream("amb_" + k, true); add_child(p); p.play(); amb[k] = p
 	reel = AudioStreamPlayer.new(); reel.stream = _stream("amb_reel", true); reel.volume_db = -6; add_child(reel)
+	motor = AudioStreamPlayer.new(); motor.stream = _stream("amb_motor", true); motor.volume_db = -80; add_child(motor)
+
+## The outboard: 0 is off, a little above 0 is idling, 1 is flat out.
+func set_motor(level: float) -> void:
+	if level <= 0.0:
+		if motor.playing: motor.stop()
+		return
+	if not motor.playing: motor.play()
+	motor.volume_db = lerpf(-20.0, -7.0, level)
+	motor.pitch_scale = lerpf(0.8, 1.25, level)
 
 func _stream(name: String, loop := false) -> AudioStream:
 	if not streams.has(name):

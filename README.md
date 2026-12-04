@@ -22,6 +22,7 @@ It uses the Forward+ renderer, so it needs a graphics card with Vulkan (almost a
 | Twitch the lure, pull against a fish | A / D | Left stick |
 | Reel your line in | Backspace | B |
 | Switch bait | B | X |
+| Launch or land your kayak or skiff | K | Y |
 | Journal | J | Back |
 | Help | H | |
 | Full screen | F11 | |
@@ -33,14 +34,15 @@ It uses the Forward+ renderer, so it needs a graphics card with Vulkan (almost a
 - **The Blender fish and junk models** from the 2D repo's `tools/blender` scripts, for every catch in Port Mullet. You see the hooked fish under the water and jumping, and on the catch card.
 - **Lou's Bait & Tackle, which you can walk into**: a wooden floor, shelves of tackle, rod racks, the live bait tank, a mounted tarpon and Lou behind the counter (`scripts/lous.gd`). Press F at the counter for the 2D game's shop (`scripts/shop.gd`): sell what's in your cooler, and buy rods, baits and a bigger cooler. You start with $30, worms and a 5-fish cooler; catches go in the cooler from the catch card.
 - **Guards and sneaking** (`scripts/guards.gd`, from the 2D game): every patrol, gate guard, golf cart, airport truck, camera and floodlight in Port Mullet, with their hours, routes and yellow cones of view. Walls, buildings and trees block them, bushes and the Sunsplash restroom hide you, and the polo, lanyard and suit from Lou's get you past some of them by day. Get spotted and a ring fills up; when it's full you're busted, fined (more each time) and walked out. The Heron Lakes gate opens behind a resident's car, Sunsplash Jungle charges $8 and sweeps the park at 6 PM, and nobody at the airport can hear anything when a jet goes over.
-- **Lou's daily order and Act I of the story** (`scripts/story.gd`): Lou wants something different every day and pays extra for it. On day 7 Chad Brickell turns up with Lou's $5,000 note, and the six chapters of Act I play out at the counter, with the coffee can in the Lou's note tab. Act II needs the boats.
+- **Lou's daily order and Act I of the story** (`scripts/story.gd`): Lou wants something different every day and pays extra for it. On day 7 Chad Brickell turns up with Lou's $5,000 note, and the six chapters of Act I play out at the counter, with the coffee can in the Lou's note tab. Act II isn't in yet.
+- **The kayak and the skiff** (`scripts/boats.gd`, from the 2D game): buy the kayak at Lou's for $120 and launch it with K from the edge of Mullet Canal, the Back Canal, the downtown river or the bay. Paddle the canals, lie back to slip under the bridges and fish from the water. The marina on the bay sells the COFFEE CAN, a 16-foot skiff with an outboard ($450). It waits in the first slip, and it's the only boat that can go past the red and green channel markers to Offshore, where the mahi, kingfish, tuna, sailfish and sharks are. The kayak can't take the open ocean and the skiff can't fit up the power station's outflow. Boats stay where you leave them, and if you're far from yours, a marina hand or someone from Lou's brings it over for $25 or $10. The marina also sells frozen squid, the big-game rod and a marine cooler.
 - **Saving**: the game saves by itself (when a fish goes in the cooler, when you buy or sell, every 30 seconds and when you quit) and carries on where you left off: money, gear, cooler, journal, the day and time, and where you were standing. F10 twice starts a new game. The save is `user://save.json` (on Windows, `%APPDATA%\Godot\app_userdata\Urban Fishing 3D`); the test scenes use their own file.
 - **The look**: pastel stucco houses with shingled gable roofs, porches, doors and chimneys; office and glass towers with real window rows that light up at night; paving, asphalt, lane lines, sand and dock planks drawn by shaders (`scripts/building.gdshader`, `scripts/ground.gdshader`); a sky with clouds, sunsets, stars and a moon (`scripts/sky.gdshader`); and street lamps that light the road at night.
 - **The 2D game's fish data, sounds and day/night clock**: all 17 Port Mullet spots and their fish (some only bite at night or at dawn and dusk), bait preferences, catch values and the journal.
 
 ## Not in it yet
 
-Lou's fish stories, Act II of the story, the Gazette and the Wall of Fame, the other shops and buyers, gear for things that aren't built yet (camera, waders, pry bar and so on), home-made lures, the kayak and skiff (so no offshore fishing), manholes, the king tide, cars and weather. The other two towns aren't built.
+Lou's fish stories, Act II of the story, the Gazette and the Wall of Fame, the other shops and buyers, gear for things that aren't built yet (camera, waders, pry bar and so on), home-made lures, the marina's Mullet Bay Slam, boat traffic, manholes, the king tide, cars and weather. The other two towns aren't built.
 
 ## Files
 

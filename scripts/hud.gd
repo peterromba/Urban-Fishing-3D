@@ -38,7 +38,7 @@ func _ready() -> void:
 	meter = Control.new(); meter.set_anchors_preset(Control.PRESET_FULL_RECT); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	meter.draw.connect(_draw_meter); root.add_child(meter)
 	_build_card(root)
-	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal · H   this help\nF10 twice   start a new game (the game saves by itself)")
+	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nK   launch or land your kayak or skiff at a canal, the river or the bay\n    (Lou sells the kayak, the marina on the bay sells the skiff)\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal · H   this help\nF10 twice   start a new game (the game saves by itself)")
 	help.visible = true
 	get_tree().create_timer(14.0).timeout.connect(func(): help.visible = false)
 	journal = _panel(root, "")
@@ -155,7 +155,7 @@ func _process(dt: float) -> void:
 	top.text = "%s · Day %d\nBait: %s\nCash: %s · Cooler: %d/%d%s" % [Game.clock_text(), Game.S.day, Game.bait_name(), Game.money(Game.S.cash), Game.S.cooler.size(), Game.S.cooler_cap, ("\n" + spot_name) if spot_name != "" else ""]
 	var s := fishing.state
 	match s:
-		"idle": prompt.text = "[F] Talk to Lou" if lous and lous.at_counter(fishing.ppos()) else "[F] Cast    [B] Bait    [J] Journal    [H] Help" if fishing.near_water() else ""
+		"idle": prompt.text = _idle_prompt()
 		"power": prompt.text = "[F] Cast when the ring is green    [WASD] Move the marker    [Backspace] Stop"
 		"wait", "tap", "nibble", "fake": prompt.text = "Watch the bobber…    [Hold F] Reel    [A][D] Twitch    [Backspace] Reel in"
 		"bite": prompt.text = "STRIKE! [F]"
@@ -171,6 +171,24 @@ func _process(dt: float) -> void:
 	goals.text = "\n".join(gl)
 	goals.visible = not help.visible and not journal.visible
 	meter.queue_redraw()
+
+## What you can do standing (or floating) here.
+func _idle_prompt() -> String:
+	var pl: Player = fishing.player
+	var p := fishing.ppos()
+	if lous and lous.at_counter(p): return "[F] Talk to Lou"
+	if not pl.in_boat() and p.distance_to(Boats.MARINA_DOOR) < 1.5: return "[F] Marina counter"
+	var k := ""
+	if pl.in_boat():
+		if pl.beach_spot() != null: k = "    [K] Get out"
+	else:
+		var l = pl.launch_spot()
+		if l != null: k = "    [K] " + ("Launch the kayak" if l[1] == "kayak" else "Get in the skiff")
+		else:
+			var f = pl.fetch_spot()
+			if f != null: k = "    [K] Have your %s brought here (%s)" % [f[1], Game.money(f[2])]
+	if fishing.near_water(): return "[F] Cast    [B] Bait" + k + "    [H] Help"
+	return k.strip_edges()
 
 func _draw_meter() -> void:
 	var vs := meter.get_viewport_rect().size

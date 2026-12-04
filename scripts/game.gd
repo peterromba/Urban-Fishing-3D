@@ -1,6 +1,6 @@
 extends Node
 ## Autoload "Game": the fishing data from the 2D game, the clock, what you've caught, and the controls.
-## Trimmed down from the 2D game's game.gd: money, the cooler and Lou's gear are in, but no story or saving yet.
+## Trimmed down from the 2D game's game.gd: money, the cooler, Lou's and the marina's gear, boats, the story and saving.
 
 const MINUTES_PER_SECOND := 4.0       # one game hour every 15 seconds, as in the 2D game
 const TS := 2.0                       # one 2D tile is 2 m across in 3D
@@ -26,6 +26,9 @@ static func fresh() -> Dictionary:
 		"cash": 30, "gear": {}, "cooler": [], "cooler_cap": 5,   # as you start in the 2D game
 		"journal": {},     # fish name -> { w, n, spot, legend }
 		"caught": 0, "worth": 0, "bait_tip": false,
+		"boat": false, "boat_kind": "kayak",   # out on the water, and in which boat
+		"parked": {},      # boat kind -> [x, y, face, water x, water y] where you left it (as in the 2D game)
+		"marina_tip": false,
 	}.merged(Story.fresh_state())
 
 func _ready() -> void:
@@ -70,6 +73,8 @@ func load_game() -> void:
 	for c in S.cooler:
 		c.spot = int(c.spot); c.value = int(c.value)
 	for n in S.journal: S.journal[n].n = int(S.journal[n].n); S.journal[n].spot = int(S.journal[n].spot)
+	S.boat = bool(S.get("boat", false))
+	if not (S.get("parked") is Dictionary): S.parked = {}
 	# a bait you don't own any more (or a save from an older version) goes back to worms
 	if not bait_list().any(func(b): return b.id == S.bait): S.bait = "worms"
 
@@ -141,11 +146,13 @@ func _setup_inputs() -> void:
 		"up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 		"action": [KEY_F, KEY_SPACE], "cancel": [KEY_BACKSPACE], "bait": [KEY_B], "run": [KEY_SHIFT],
 		"help": [KEY_H], "journal": [KEY_J], "pause": [KEY_ESCAPE], "fullscreen": [KEY_F11], "new_game": [KEY_F10],
+		"boat": [KEY_K],
 	}
 	var pads := {
 		"action": [JOY_BUTTON_A], "cancel": [JOY_BUTTON_B], "bait": [JOY_BUTTON_X], "journal": [JOY_BUTTON_BACK],
 		"pause": [JOY_BUTTON_START], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "run": [JOY_BUTTON_LEFT_STICK],
+		"boat": [JOY_BUTTON_Y],
 	}
 	for a in keys:
 		if not InputMap.has_action(a): InputMap.add_action(a, 0.2)
@@ -163,7 +170,7 @@ func _setup_inputs() -> void:
 func money(n: float) -> String: return "$%d" % int(round(n))
 
 # ---------- the cooler and Lou's ----------
-const COOLER_MAX := 20
+const COOLER_MAX := 20   # with Lou's upgrades; the marine cooler adds 10 more
 func cooler_full() -> bool: return S.cooler.size() >= int(S.cooler_cap)
 
 ## Buys something from Lou: a rod goes straight in your hands, a bait goes on your hook.
@@ -171,13 +178,16 @@ func buy(g: Dictionary) -> bool:
 	var price: int = int(g.price)
 	if S.cash < price or owns(g) or locked(g): return false
 	S.cash -= price
-	if g.id == "cooler": S.cooler_cap = mini(COOLER_MAX, int(S.cooler_cap) + 5)
+	if g.id == "cooler": S.cooler_cap = mini(COOLER_MAX + (10 if S.gear.has("mcooler") else 0), int(S.cooler_cap) + 5)
+	elif g.id == "mcooler": S.cooler_cap = int(S.cooler_cap) + 10; S.gear[g.id] = 1
 	else: S.gear[g.id] = 1
 	if g.has("rod"): S.rod = maxi(int(S.rod), int(g.rod))
 	for b in baits:
 		if b.get("gear", "") == g.id: S.bait = b.id
 	return true
-func owns(g: Dictionary) -> bool: return int(S.cooler_cap) >= COOLER_MAX if g.id == "cooler" else S.gear.has(g.id)
+func owns(g: Dictionary) -> bool: return int(S.cooler_cap) >= COOLER_MAX + (10 if S.gear.has("mcooler") else 0) if g.id == "cooler" else S.gear.has(g.id)
+## What Lou sells (where == "") or the marina (where == "marina").
+func gear_at(where: String) -> Array: return gear.filter(func(g): return g.get("where", "") == where)
 func locked(g: Dictionary) -> bool: return g.get("req") != null and not S.gear.has(g.req)
 
 ## Sells one thing from the cooler, or everything. Returns what Lou paid.
