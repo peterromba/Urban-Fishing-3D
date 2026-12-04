@@ -62,7 +62,11 @@ func _run() -> void:
 	main.fishing.fish = f; main.fishing.fw = 4.0; main.fishing.state = "bite"; main.fishing.t = 0.1
 	main.fishing.action_down(); main.fishing.holding = false; main.fishing.style = ""; main.fishing.move = "air"; main.fishing.move_t = 0.4; main.fishing.move_len = 0.8
 	await _wait(1); await _shot("07-jump")
-	main.fishing.move = ""; main.fishing.move_t = 0.0; main.fishing.next_t = 99.0; main.fishing.tension = 0.5; main.fishing.thrash_t = 99.0; await _wait(4); await _shot("08-fight")
+	main.fishing.move = ""; main.fishing.move_t = 0.0; main.fishing.next_t = 99.0; main.fishing.tension = 0.5; main.fishing.thrash_t = 99.0; main.fishing.run_t = 99.0; main.fishing.run = 0.0
+	main.fishing.ang = 0.8; Input.action_press("left"); await _wait(2)
+	print("fight: ang %.2f pull %d" % [main.fishing.ang, main.fishing.pull])
+	await _shot("08-fight")
+	await _wait(6); print("after pulling left: ang %.2f" % main.fishing.ang); Input.action_release("left")
 	main.fishing.state = "lift"; main.fishing._land(); await _wait(30); await _shot("09-catch-card")
 	main.hud.close_card(); main.fishing.cancel()
 	Game.S.min = 21 * 60.0
