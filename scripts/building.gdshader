@@ -1,44 +1,116 @@
 shader_type spatial;
-// Buildings: vertex colours, with windows drawn on the walls from UV (metres along the wall, metres up).
-// UV2.x picks the windows: 0 none, 1 house windows, 2 office rows, 3 glass tower; UV2.y is a per-building
-// seed for which windows are lit at night.
+// Buildings: vertex colours plus surface detail worked out from UV (metres along the wall, metres up).
+// UV2.x picks the surface: 0 plain trim, 1 house walls, 2 office walls, 3 glass curtain wall,
+// 4 roof shingles, 5 flat gravel roof. UV2.y is a whole-number seed per building, for which windows
+// are lit at night. Both are passed flat (one value per triangle), so nothing shimmers.
 uniform float night = 0.0;
-varying vec2 kind;
+varying flat vec2 kind;
+varying vec3 wpos;
 
 void vertex() {
 	kind = UV2;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// small, stable hashes: inputs stay small so there's no precision noise on any GPU
+// vertex colours are written as sRGB hex colours in the scripts; light needs them linear
+vec3 to_linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+float h21(vec2 p) {
+	p = fract(p * vec2(0.1031, 0.1030));
+	p += dot(p, p.yx + 33.33);
+	return fract((p.x + p.y) * p.x);
+}
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p) { return vnoise(p) * 0.55 + vnoise(p * 2.1) * 0.3 + vnoise(p * 4.3) * 0.15; }
+
+// a window: frame, sill and glass. f is the position inside the cell (0..1), w the window's
+// share of the cell. Returns x: glass, y: frame.
+vec2 window(vec2 f, vec2 lo, vec2 hi, float frame) {
+	float outer = step(lo.x - frame, f.x) * step(f.x, hi.x + frame) * step(lo.y - frame, f.y) * step(f.y, hi.y + frame);
+	float inner = step(lo.x, f.x) * step(f.x, hi.x) * step(lo.y, f.y) * step(f.y, hi.y);
+	return vec2(inner, outer - inner);
+}
 
 void fragment() {
-	vec3 col = COLOR.rgb;
-	float win = 0.0;
+	vec3 col = to_linear(COLOR.rgb);
+	float k = kind.x;
+	float seed = kind.y;
+	float glass = 0.0;
+	float frame = 0.0;
 	vec2 cell = vec2(0.0);
-	vec3 glass = vec3(0.32, 0.45, 0.55);
-	if (kind.x > 0.5 && kind.x < 1.5) {
-		// house: a couple of windows a floor, 2.6 m apart, 1.1 m up
-		vec2 g = vec2(UV.x / 2.6, (UV.y - 0.9) / 2.4);
+	float rough = 0.85;
+	float shade = 1.0;
+	float glass_v = 0.0;      // height up the pane, for the sky reflection gradient
+	vec3 frame_col = vec3(0.95, 0.94, 0.9);
+	if (k > 0.5 && k < 1.5) {
+		// house: stucco, a darker foundation band, framed windows with sills
+		shade = 0.93 + 0.1 * fbm(wpos.xz * 1.7 + wpos.y * 2.3);
+		if (UV.y < 0.35) shade *= 0.72;
+		vec2 g = vec2(UV.x / 2.7, 1.0);
+		cell = vec2(floor(g.x), 0.0);
+		vec2 f = vec2(fract(g.x), UV.y);
+		vec2 wn = window(f, vec2(0.3, 1.0), vec2(0.7, 2.25), 0.035);
+		// skip windows too close to the corners
+		float edge = step(0.9, UV.x) * step(UV.x, 99.0);
+		glass = wn.x * edge; frame = wn.y * edge;
+		// the sill sticks out a little lower down
+		frame = max(frame, step(0.27, f.x) * step(f.x, 0.73) * step(0.88, f.y) * step(f.y, 0.98) * edge);
+		glass_v = (f.y - 1.0) / 1.25;
+	} else if (k > 1.5 && k < 2.5) {
+		// office: rows of windows between concrete bands
+		shade = 0.95 + 0.07 * fbm(wpos.xz * 0.9 + wpos.y * 1.3);
+		vec2 g = vec2(UV.x / 1.9, UV.y / 3.4);
 		cell = floor(g);
 		vec2 f = fract(g);
-		win = step(0.3, f.x) * step(f.x, 0.7) * step(0.0, f.y) * step(f.y, 0.5) * step(UV.y, 2.6) * step(0.8, UV.y);
-	} else if (kind.x > 1.5 && kind.x < 2.5) {
-		vec2 g = vec2(UV.x / 1.8, UV.y / 3.4);
-		cell = floor(g);
-		vec2 f = fract(g);
-		win = step(0.15, f.x) * step(f.x, 0.85) * step(0.3, f.y) * step(f.y, 0.8) * step(1.0, UV.y);
-	} else if (kind.x > 2.5) {
+		vec2 wn = window(f, vec2(0.12, 0.32), vec2(0.88, 0.86), 0.025);
+		float above = step(1.0, cell.y);
+		glass = wn.x * above; frame = wn.y * above;
+		frame_col = col * 0.55;
+		if (f.y < 0.12) shade *= 0.88;              // the floor band
+		glass_v = (f.y - 0.32) / 0.54;
+		if (cell.y < 0.5) shade *= 0.85;              // a darker ground floor
+	} else if (k > 2.5 && k < 3.5) {
+		// glass tower: a curtain wall of panes with thin mullions and a slab line at each floor
 		vec2 g = vec2(UV.x / 1.6, UV.y / 3.4);
 		cell = floor(g);
 		vec2 f = fract(g);
-		win = 1.0 - (step(f.x, 0.06) + step(0.94, f.x) + step(f.y, 0.1)) ;
-		win = clamp(win, 0.0, 1.0) * step(0.5, UV.y);
-		glass = vec3(0.38, 0.58, 0.72) + 0.06 * h21(cell);
+		float mull = step(f.x, 0.04) + step(0.96, f.x) + step(f.y, 0.08);
+		glass = (1.0 - clamp(mull, 0.0, 1.0)) * step(0.4, UV.y);
+		frame = 1.0 - glass;
+		frame_col = col * 0.6;
+		glass_v = UV.y / 60.0 + f.y * 0.08;
+	} else if (k > 3.5 && k < 4.5) {
+		// shingles: overlapping rows, each tile a little different
+		float row = floor(UV.y / 0.32);
+		float x = UV.x / 0.45 + mod(row, 2.0) * 0.5;
+		float t = h21(vec2(floor(x), row));
+		float fy = fract(UV.y / 0.32);
+		shade = 0.82 + 0.2 * t - 0.18 * (1.0 - smoothstep(0.0, 0.25, fy)) - 0.08 * step(fract(x), 0.05);
+		rough = 0.9;
+	} else if (k > 4.5) {
+		// flat roof: gravel and a few stains
+		shade = 0.8 + 0.25 * fbm(wpos.xz * 4.0) - 0.1 * smoothstep(0.6, 0.8, fbm(wpos.xz * 0.3));
+		rough = 1.0;
 	}
-	float lit = step(0.62, h21(cell + kind.y * 91.0)) * night;
-	vec3 wcol = mix(glass, vec3(1.0, 0.85, 0.55), lit);
-	ALBEDO = mix(col, wcol, win);
-	ROUGHNESS = mix(0.85, 0.15, win);
-	SPECULAR = mix(0.3, 0.7, win);
-	EMISSION = vec3(1.0, 0.8, 0.5) * lit * win * 0.9;
+	vec3 base = col * shade;
+	// glass: dark, reflecting a little sky toward the top; at night some windows are lit
+	float lit = step(0.58, h21(cell + vec2(seed * 3.0 + 1.0, seed + 7.0))) * night;
+	float tint = h21(cell + vec2(seed + 11.0, 3.0));
+	vec3 sky = mix(vec3(0.16, 0.24, 0.32), vec3(0.55, 0.7, 0.82), clamp(glass_v, 0.0, 1.0)) * mix(1.0, 0.25, night);
+	if (k > 2.5 && k < 3.5) sky = mix(col * 0.6, vec3(0.6, 0.76, 0.88), clamp(glass_v * 1.5, 0.0, 1.0) * 0.6) * mix(1.0, 0.3, night);
+	// a lit room: warm, brighter at the top, with a curtain edge
+	vec3 room = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.88, 0.62), tint) * (0.75 + 0.25 * clamp(glass_v, 0.0, 1.0));
+	vec3 gcol = mix(sky, room, lit);
+	vec3 albedo = mix(base, frame_col, frame);
+	albedo = mix(albedo, gcol, glass);
+	ALBEDO = albedo;
+	ROUGHNESS = mix(rough, 0.08, glass * (1.0 - lit));
+	METALLIC = 0.0;
+	SPECULAR = mix(0.35, 0.8, glass);
+	EMISSION = room * lit * glass * 0.9;
 }

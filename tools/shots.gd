@@ -33,6 +33,12 @@ func _run() -> void:
 	await _wait(10)
 	main.hud.help.visible = false
 	Game.S.min = 10 * 60.0
+	if "look" in OS.get_cmdline_user_args():
+		# a quick look at the lighting: downtown by day and the houses at night
+		_view(Vector2(40.5, 112.0), PI / 2, 0.3, -0.25, 20.0); await _wait(30); await _shot("look-day")
+		Game.S.min = 21 * 60.0
+		_view(Vector2(10.0, 11.2), PI / 2, 0.0, -0.3, 10.0); await _wait(30); await _shot("look-night")
+		get_tree().quit(); return
 	_view(main.START, PI / 2); await _wait(30); await _shot("01-home-pond")
 	if "quick" not in OS.get_cmdline_user_args():
 		_view(Vector2(30, 47.5), PI / 2, 0.6, -0.35, 14.0); await _wait(20); await _shot("02-canal")
@@ -53,4 +59,9 @@ func _run() -> void:
 	main.hud.close_card(); main.fishing.cancel()
 	Game.S.min = 21 * 60.0
 	_view(Vector2(40.5, 112.0), PI / 2, 0.3, -0.25, 20.0); await _wait(40); await _shot("10-downtown-night")
+	_view(Vector2(10.0, 11.2), PI / 2, 0.0, -0.3, 10.0); await _wait(30); await _shot("11-houses-night")
+	Game.S.min = 19 * 60.0 + 30.0
+	_view(Vector2(40.5, 112.0), PI / 2, 0.3, -0.25, 20.0); await _wait(30); await _shot("12-downtown-dusk")
+	Game.S.min = 12 * 60.0
+	_view(Vector2(10.0, 11.2), PI / 2, 0.0, -0.3, 10.0); await _wait(30); await _shot("13-houses-day")
 	get_tree().quit()

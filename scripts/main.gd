@@ -7,7 +7,7 @@ var fishing: Fishing
 var hud: Hud
 var sun: DirectionalLight3D
 var env: Environment
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: ShaderMaterial
 var night_t := 0.0
 
 ## Where you start: on the lawn in front of home, looking at Maple Park Pond.
@@ -29,22 +29,26 @@ func _sky() -> void:
 	var we := WorldEnvironment.new()
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new(); sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("#3f8fd6"); sky_mat.sky_horizon_color = Color("#bfe0f2")
-	sky_mat.ground_horizon_color = Color("#bfe0f2"); sky_mat.ground_bottom_color = Color("#5c7a6a")
+	var sky := Sky.new(); sky_mat = ShaderMaterial.new()
+	sky_mat.shader = load("res://scripts/sky.gdshader")
 	sky.sky_material = sky_mat; env.sky = sky
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = Color("#d8d2c4"); env.ambient_light_sky_contribution = 0.45
 	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true; env.glow_intensity = 0.5; env.glow_hdr_threshold = 1.2
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 1.0; env.tonemap_white = 6.0
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.05
+	env.glow_enabled = true; env.glow_intensity = 0.45; env.glow_hdr_threshold = 1.6; env.glow_bloom = 0.05
 	env.fog_enabled = true; env.fog_light_color = Color("#cfe6f2"); env.fog_density = 0.0009; env.fog_aerial_perspective = 0.15; env.fog_sky_affect = 0.3
-	env.ssao_enabled = true; env.ssao_radius = 1.5; env.ssao_intensity = 1.2
+	env.ssao_enabled = true; env.ssao_radius = 1.2; env.ssao_intensity = 1.6
+	env.ssil_enabled = true; env.ssil_intensity = 0.6
 	we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 90.0
 	sun.light_angular_distance = 0.6
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_blur = 1.2
 	add_child(sun)
 
 ## The sun crosses the sky with the game clock; at night a dim blue moon and the street lamps take over.
@@ -58,13 +62,19 @@ func _apply_time(dt: float) -> void:
 		elev = 0.9; az = 0.6                                   # the moon, high up
 	sun.rotation = Vector3(-elev, az + PI, 0)
 	var warm := clampf(1.0 - absf(day_u - 0.5) * 2.0, 0.0, 1.0)
-	sun.light_color = Color(1.0, 0.72, 0.5).lerp(Color(1.0, 0.97, 0.9), warm).lerp(Color(0.55, 0.65, 0.9), dk)
-	sun.light_energy = lerpf(1.6, 0.18, dk)
-	sky_mat.sky_top_color = Color("#3f8fd6").lerp(Color("#0b1630"), dk)
-	sky_mat.sky_horizon_color = Color("#bfe0f2").lerp(Color("#f2a46b"), (1.0 - warm) * (1.0 - dk) * 0.6).lerp(Color("#1c2a48"), dk)
-	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
-	env.ambient_light_energy = lerpf(0.55, 0.22, dk)
-	env.fog_light_color = Color("#cfe6f2").lerp(Color("#1a2238"), dk)
+	sun.light_color = Color(1.0, 0.68, 0.45).lerp(Color(1.0, 0.96, 0.88), warm).lerp(Color(0.5, 0.6, 0.95), dk)
+	sun.light_energy = lerpf(1.35, 0.12, dk)
+	# the sky: blue by day, sunset colours low down at dawn and dusk, deep navy with stars at night
+	var dusk := (1.0 - warm) * (1.0 - dk)
+	sky_mat.set_shader_parameter("top_col", Color("#3a86d4").lerp(Color("#3d5a8f"), dusk * 0.5).lerp(Color("#050b1c"), dk))
+	sky_mat.set_shader_parameter("horizon_col", Color("#bfe0f2").lerp(Color("#f0a070"), dusk * 0.7).lerp(Color("#14203c"), dk))
+	sky_mat.set_shader_parameter("glow_col", Color("#ffd9a0").lerp(Color("#ff8a4a"), dusk))
+	sky_mat.set_shader_parameter("night", dk)
+	# at night the light mostly comes from the lamps and windows, so the ambient goes right down
+	env.ambient_light_energy = lerpf(0.42, 0.12, dk)
+	env.ambient_light_sky_contribution = lerpf(0.5, 0.8, dk)
+	env.fog_light_color = Color("#cfe6f2").lerp(Color("#0c1428"), dk)
+	env.tonemap_exposure = lerpf(0.95, 1.3, dk)
 	night_t -= dt
 	if night_t <= 0:
 		night_t = 0.5

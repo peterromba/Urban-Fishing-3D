@@ -751,7 +751,7 @@ static func w3(p: Vector2, h: float) -> Vector3: return Vector3(p.x * TS, h, p.y
 
 func _build_fx() -> void:
 	var lm := MeshInstance3D.new(); line_mesh = ImmediateMesh.new(); lm.mesh = line_mesh
-	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.vertex_color_use_as_albedo = true
+	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.vertex_color_use_as_albedo = true; mat.vertex_color_is_srgb = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	lm.material_override = mat; lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lm)

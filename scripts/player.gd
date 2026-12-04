@@ -41,7 +41,7 @@ func _ready() -> void:
 	arm = SpringArm3D.new()
 	arm.spring_length = dist
 	arm.position = Vector3(0, 1.6, 0)
-	arm.collision_mask = 1
+	arm.collision_mask = 5   # buildings (1) and porch roofs (4), not water
 	arm.margin = 0.3
 	add_child(arm)
 	arm.add_excluded_object(get_rid())

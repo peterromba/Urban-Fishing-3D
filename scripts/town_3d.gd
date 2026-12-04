@@ -17,9 +17,10 @@ const COL := {
 	T.DOCK: "#a47b52", T.HWALL: "#efe3c8", T.PGATE: "#d8c79a", T.HGATE: "#55595e", T.HIDE: "#b9b5ab",
 	T.RUNWAY: "#3f4246", T.PLAZA: "#d9cfbd", T.BLD: "#b9b5ab", T.FENCE: "#7fb069",
 }
-const WALL_COLS := ["#f4ede0", "#f6e7d0", "#eef0ea", "#f3e3dc", "#e9eef2"]
+const WALL_COLS := ["#f7e3c6", "#d9efe4", "#fbf0c9", "#d8e8f3", "#ece0f0", "#f6f3ec", "#f9dcd2"]
 
 var lamp_lights: Array[OmniLight3D] = []
+var porches: Array[AABB] = []   # porch roofs, so the camera can't slip under them
 var lamp_mat: StandardMaterial3D
 var bld_mat: ShaderMaterial
 var water_mat: ShaderMaterial
@@ -62,8 +63,8 @@ static func _jit(c: Color, x: int, y: int, amt := 0.018) -> Color:
 	return Color(clampf(c.r + k, 0, 1), clampf(c.g + k, 0, 1), clampf(c.b + k * 0.8, 0, 1))
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, uv := Rect2(0, 0, 1, 1), uv2 := Vector2.ZERO) -> void:
-	# a b c d go round the quad; the normal is worked out from them
-	var n := (b - a).cross(d - a).normalized()
+	# a b c d go round the quad clockwise as seen from the front; the normal points out of the front
+	var n := (d - a).cross(b - a).normalized()
 	if n == Vector3.ZERO: n = Vector3.UP
 	st.set_normal(n); st.set_color(col); st.set_uv2(uv2)
 	var uvs := [uv.position, Vector2(uv.end.x, uv.position.y), uv.end, Vector2(uv.position.x, uv.end.y)]
@@ -87,12 +88,10 @@ func _ground() -> void:
 		for x in Town.MW:
 			var t := Town.t_at(x, y)
 			var h := top_h(x, y)
-			var c: Color
-			if is_water(t) or is_deck(x, y): c = Color("#5d5a3e").darkened(minf(0.5, Town.depth[Town.idx(x, y)] * 0.05))
-			else: c = _jit(Color(COL.get(t, "#7fb069")), x, y)
-			if t == T.ROAD and Town.hash2(x * 5, y * 3) < 0.04: c = c.darkened(0.12)   # patches
-			# lane dashes on long roads (left to the shader would be nicer; a darker tile is enough for now)
-			_quad(st, w3(x, y, h), w3(x + 1, y, h), w3(x + 1, y + 1, h), w3(x, y + 1, h), c)
+			var wet := is_water(t) or is_deck(x, y)
+			var c: Color = Color("#6b6544").darkened(minf(0.45, Town.depth[Town.idx(x, y)] * 0.05)) if wet else Color(COL.get(t, "#7fb069"))
+			var k := 10 if wet else ground_kind(t)
+			_quad(st, w3(x, y, h), w3(x + 1, y, h), w3(x + 1, y + 1, h), w3(x, y + 1, h), c, Rect2(0, 0, 1, 1), Vector2(k, 0))
 			# step faces down to lower neighbours: curbs, banks, storm drain walls
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				var nx: int = x + d.x
@@ -100,41 +99,42 @@ func _ground() -> void:
 				if not Town.inb(nx, ny): continue
 				var nh := top_h(nx, ny)
 				if nh >= h - 0.001: continue
-				var wc := c.darkened(0.15)
-				if (is_water(Town.t_at(nx, ny)) or is_deck(nx, ny)) and not (is_water(t) or is_deck(x, y)): wc = _jit(bank, x, y)
-				if t == T.WALL: wc = c.darkened(0.08)
-				_side(st, x, y, d, h, nh, wc)
+				var wc := c.darkened(0.12)
+				var wk := k
+				if (is_water(Town.t_at(nx, ny)) or is_deck(nx, ny)) and not wet: wc = bank; wk = 8
+				if t == T.WALL: wc = c.darkened(0.08); wk = 4
+				if t == T.WALK: wc = Color("#b8b2a4"); wk = 4      # the curb
+				_side(st, x, y, d, h, nh, wc, wk)
 	# driveways, a little above the grass
 	for dw in Town.driveways:
 		var r: Rect2 = dw.r
-		var c := Color("#c4c0b6")
-		_quad(st, w3(r.position.x, r.position.y, 0.035), w3(r.end.x, r.position.y, 0.035), w3(r.end.x, r.end.y, 0.035), w3(r.position.x, r.end.y, 0.035), c)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.92
+		_quad(st, w3(r.position.x, r.position.y, 0.035), w3(r.end.x, r.position.y, 0.035), w3(r.end.x, r.end.y, 0.035), w3(r.position.x, r.end.y, 0.035), Color("#c9c4b8"), Rect2(0, 0, 1, 1), Vector2(4, 0))
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scripts/ground.gdshader")
 	_mesh_node(st, mat, false)
+	_lane_lines()
 	# bridge decks and docks: a slab over the water
 	var ds := SurfaceTool.new(); ds.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for y in Town.MH:
 		for x in Town.MW:
 			if not is_deck(x, y): continue
 			var t := Town.t_at(x, y)
-			var c := _jit(Color(COL[t]), x, y)
+			var c := Color(COL[t])
 			var top := 0.05 if t == T.DOCK else 0.0 if t == T.ROAD else 0.07
-			_quad(ds, w3(x, y, top), w3(x + 1, y, top), w3(x + 1, y + 1, top), w3(x, y + 1, top), c)
+			_quad(ds, w3(x, y, top), w3(x + 1, y, top), w3(x + 1, y + 1, top), w3(x, y + 1, top), c, Rect2(0, 0, 1, 1), Vector2(11 if t == T.DOCK else ground_kind(t), 0))
 			# the slab's underside, and its edges where it meets open water
-			_quad(ds, w3(x, y + 1, -DECK_THICK), w3(x + 1, y + 1, -DECK_THICK), w3(x + 1, y, -DECK_THICK), w3(x, y, -DECK_THICK), c.darkened(0.4))
+			_quad(ds, w3(x, y + 1, -DECK_THICK), w3(x + 1, y + 1, -DECK_THICK), w3(x + 1, y, -DECK_THICK), w3(x, y, -DECK_THICK), c.darkened(0.4), Rect2(0, 0, 1, 1), Vector2(4, 0))
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				if is_water(Town.t_at(x + d.x, y + d.y)): _side(ds, x, y, d, top, -DECK_THICK, c.darkened(0.25))
+				if is_water(Town.t_at(x + d.x, y + d.y)): _side(ds, x, y, d, top, -DECK_THICK, c.darkened(0.25), 4)
 			if t == T.DOCK and (x + y) % 3 == 0:
 				# pilings
 				var p := w3(x + 0.15, y + 0.15)
-				_box(ds, AABB(p + Vector3(0, -3, 0), Vector3(0.22, 3.3, 0.22)), Color("#6b5038"))
-	var dmat := StandardMaterial3D.new(); dmat.vertex_color_use_as_albedo = true; dmat.roughness = 0.9
+				_box(ds, AABB(p + Vector3(0, -3, 0), Vector3(0.22, 3.3, 0.22)), Color("#6b5038"), Vector2(8, 0))
+	var dmat := ShaderMaterial.new(); dmat.shader = load("res://scripts/ground.gdshader")
 	_mesh_node(ds, dmat)
 
 ## A vertical face on tile (x, y)'s edge toward d, from height top down to bot.
-func _side(st: SurfaceTool, x: int, y: int, d: Vector2i, top: float, bot: float, c: Color) -> void:
+func _side(st: SurfaceTool, x: int, y: int, d: Vector2i, top: float, bot: float, c: Color, k := 8) -> void:
 	var a: Vector2
 	var b: Vector2
 	match d:
@@ -142,7 +142,63 @@ func _side(st: SurfaceTool, x: int, y: int, d: Vector2i, top: float, bot: float,
 		Vector2i(-1, 0): a = Vector2(x, y); b = Vector2(x, y + 1)
 		Vector2i(0, 1): a = Vector2(x, y + 1); b = Vector2(x + 1, y + 1)
 		_: a = Vector2(x + 1, y); b = Vector2(x, y)
-	_quad(st, w3(a.x, a.y, top), w3(b.x, b.y, top), w3(b.x, b.y, bot), w3(a.x, a.y, bot), c)
+	_quad(st, w3(a.x, a.y, top), w3(b.x, b.y, top), w3(b.x, b.y, bot), w3(a.x, a.y, bot), c, Rect2(0, 0, 1, 1), Vector2(k, 0))
+
+## Which surface pattern the ground shader draws on a tile.
+static func ground_kind(t: int) -> int:
+	match t:
+		T.FAIR: return 1
+		T.ROAD, T.HGATE, T.GRATE: return 2
+		T.WALK, T.GATE: return 3
+		T.CONC, T.BLD, T.DOOR, T.HIDE, T.SFLOOR, T.WALL, T.DOCK: return 4
+		T.PLAZA: return 5
+		T.SAND: return 6
+		T.PATH, T.PGATE: return 7
+		T.RUNWAY: return 9
+	return 0
+
+## Painted lines: dashed centre lines down the streets (double yellow on the wide ones) and the
+## runway's centre line, worked out from how wide each run of road tiles is.
+func _lane_lines() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var white := Color(0.92, 0.92, 0.88)
+	var yellow := Color(0.95, 0.78, 0.25)
+	var road := func(x: int, y: int) -> bool: return Town.t_at(x, y) == T.ROAD
+	for y in Town.MH:
+		for x in Town.MW:
+			if not road.call(x, y): continue
+			# how far the road runs up and down, and left and right, from here
+			var y0 := y
+			while road.call(x, y0 - 1): y0 -= 1
+			var y1 := y
+			while road.call(x, y1 + 1): y1 += 1
+			var x0 := x
+			while road.call(x0 - 1, y): x0 -= 1
+			var x1 := x
+			while road.call(x1 + 1, y): x1 += 1
+			var hh := y1 - y0 + 1      # the road's width, if it runs east-west
+			var ww := x1 - x0 + 1      # and if it runs north-south
+			var lift := 0.012 + (0.0 if not is_deck(x, y) else 0.0)
+			if hh <= 3 and ww > 4 and y == y0:
+				# an east-west street: one line down the middle, dashed
+				var cz := (y0 + y1 + 1) / 2.0
+				if hh == 3:
+					for o in [-0.06, 0.06]: _flat(st, Rect2(x, cz + o - 0.025, 1, 0.05), lift, yellow)
+				elif x % 2 == 0: _flat(st, Rect2(x + 0.1, cz - 0.03, 0.8, 0.06), lift, white)
+			elif ww <= 3 and hh > 4 and x == x0:
+				var cx := (x0 + x1 + 1) / 2.0
+				if ww == 3:
+					for o in [-0.06, 0.06]: _flat(st, Rect2(cx + o - 0.025, y, 0.05, 1), lift, yellow)
+				elif y % 2 == 0: _flat(st, Rect2(cx - 0.03, y + 0.1, 0.06, 0.8), lift, white)
+	# the runway: a dashed centre line and the edge lines
+	for x in range(84, 111):
+		if x % 2 == 0: _flat(st, Rect2(x + 0.1, 99.45, 0.8, 0.1), 0.012, white)
+		_flat(st, Rect2(x, 97.1, 1, 0.06), 0.012, white); _flat(st, Rect2(x, 101.84, 1, 0.06), 0.012, white)
+	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.8
+	_mesh_node(st, m, false)
+
+func _flat(st: SurfaceTool, r: Rect2, h: float, c: Color) -> void:
+	_quad(st, w3(r.position.x, r.position.y, h), w3(r.end.x, r.position.y, h), w3(r.end.x, r.end.y, h), w3(r.position.x, r.end.y, h), c)
 
 func _box(st: SurfaceTool, bx: AABB, c: Color, uv2 := Vector2.ZERO, top := true) -> void:
 	var p := bx.position
@@ -157,7 +213,8 @@ func _box(st: SurfaceTool, bx: AABB, c: Color, uv2 := Vector2.ZERO, top := true)
 	]
 	for f in faces:
 		_quad(st, f[0], f[1], f[2], f[3], c, Rect2(0, s.y, f[4], -s.y), uv2)
-	if top: _quad(st, v.call(0, 1, 0), v.call(1, 1, 0), v.call(1, 1, 1), v.call(0, 1, 1), c.darkened(0.06), Rect2(0, 0, 1, 1), Vector2.ZERO)
+	# the top: a gravel roof on a building, plain on anything else
+	if top: _quad(st, v.call(0, 1, 0), v.call(1, 1, 0), v.call(1, 1, 1), v.call(0, 1, 1), c.darkened(0.06) if uv2.x == 0 else Color("#a7a39a"), Rect2(0, 0, s.x, s.z), Vector2(5, uv2.y) if uv2.x > 0 else Vector2.ZERO)
 
 # ---------- water ----------
 func _water() -> void:
@@ -230,18 +287,10 @@ func _building(st: SurfaceTool, b: Dictionary) -> void:
 	var d: float = b.h
 	var pos := w3(x, y)
 	var size := Vector3(w * TS, 0, d * TS)
-	var seed := Town.hash2(int(x) * 13, int(y) * 7)
+	var seed := float(int(Town.hash2(int(x) * 13, int(y) * 7) * 97.0))   # a whole number, for the shader
 	match b.kind:
 		"house":
-			var wall := Color(WALL_COLS[int(seed * 5) % 5])
-			if b.get("home", false): wall = Color("#fbefc9")
-			var inset := 0.35
-			var bx := AABB(pos + Vector3(inset, 0, inset), Vector3(size.x - inset * 2, 3.2, size.z - inset * 2))
-			_box(st, bx, wall, Vector2(1, seed), false)
-			_gable(st, bx, col, wall)
-			# the door, facing the street side (south)
-			_quad(st, bx.position + Vector3(bx.size.x * 0.3, 2.1, bx.size.z + 0.01), bx.position + Vector3(bx.size.x * 0.3 + 0.9, 2.1, bx.size.z + 0.01),
-				bx.position + Vector3(bx.size.x * 0.3 + 0.9, 0.0, bx.size.z + 0.01), bx.position + Vector3(bx.size.x * 0.3, 0.0, bx.size.z + 0.01), col.darkened(0.35))
+			_house(st, b, pos, size, seed)
 		"tower":
 			# the power station's cooling tower
 			_cyl(st, pos + Vector3(size.x / 2, 0, size.z / 2), minf(size.x, size.z) * 0.42, minf(size.x, size.z) * 0.3, 18.0, col, 18)
@@ -293,38 +342,101 @@ func _building(st: SurfaceTool, b: Dictionary) -> void:
 		lb.text = b.label; lb.font_size = 40; lb.pixel_size = 0.01; lb.outline_size = 10
 		lb.position = pos + Vector3(size.x / 2, 2.6, size.z - 0.3); add_child(lb)
 
-## A gable roof over box bx, its ridge along the longer side.
+## A house: pastel stucco walls with framed windows (drawn by the shader), a shingled gable roof
+## with white fascia and soffits, a front door with a little porch roof, and sometimes a chimney
+## and an air-conditioner box round the side.
+func _house(st: SurfaceTool, b: Dictionary, pos: Vector3, size: Vector3, seed: float) -> void:
+	var h1 := Town.hash2(int(b.x) * 31, int(b.y) * 17)
+	var h2 := Town.hash2(int(b.x) * 7, int(b.y) * 41)
+	var wall := Color(WALL_COLS[int(h1 * WALL_COLS.size()) % WALL_COLS.size()])
+	if b.get("home", false): wall = Color("#fbefc9")
+	var roof := Color(b.color)
+	var inset := 0.35
+	var bx := AABB(pos + Vector3(inset, 0, inset), Vector3(size.x - inset * 2, 3.2, size.z - inset * 2))
+	_box(st, bx, wall, Vector2(1, seed), false)
+	_gable(st, bx, roof, wall)
+	var trim := Color("#f8f6f0")
+	# the front door, toward the street side (south), in a white frame, with a step and a porch roof
+	var dx := bx.size.x * (0.22 + 0.15 * h2)
+	var f := bx.position + Vector3(dx, 0, bx.size.z)
+	_box(st, AABB(f + Vector3(-0.12, 0, 0), Vector3(1.24, 2.32, 0.06)), trim)
+	_box(st, AABB(f + Vector3(0, 0.05, 0.03), Vector3(1.0, 2.15, 0.06)), roof.darkened(0.25).lerp(Color("#7a4e32"), 0.4))
+	_box(st, AABB(f + Vector3(0.82, 1.0, 0.09), Vector3(0.06, 0.06, 0.04)), Color("#d4b04a"))           # the handle
+	_box(st, AABB(f + Vector3(-0.5, 0, 0), Vector3(2.0, 0.14, 1.0)), Color("#c9c4b8"))                   # the step
+	var pr := f + Vector3(-0.6, 2.55, 0)
+	_quad(st, pr, pr + Vector3(2.2, 0, 0), pr + Vector3(2.2, -0.25, 1.3), pr + Vector3(0, -0.25, 1.3), roof.darkened(0.05), Rect2(0, 0, 2.2, 1.3), Vector2(4, seed))
+	_quad(st, pr + Vector3(0, -0.25, 1.3), pr + Vector3(2.2, -0.25, 1.3), pr + Vector3(2.2, 0, 0), pr + Vector3(0, 0, 0), trim)
+	porches.append(AABB(pr + Vector3(0, -2.55, 0), Vector3(2.2, 2.7, 1.3)))   # roof and posts, for the camera only
+	for px in [0.08, 2.04]: _box(st, AABB(pr + Vector3(px, -2.55, 1.15), Vector3(0.09, 2.32, 0.09)), trim)
+	# a chimney on about half of them
+	if h1 > 0.5:
+		var cx := bx.size.x * (0.2 if h2 < 0.5 else 0.72)
+		_box(st, AABB(bx.position + Vector3(cx, 3.2, bx.size.z * 0.35), Vector3(0.7, 2.6, 0.7)), Color("#a8604a").lerp(wall, 0.2), Vector2.ZERO)
+	# an AC unit at the side
+	if h2 > 0.3:
+		_box(st, AABB(bx.position + Vector3(bx.size.x + 0.05, 0, bx.size.z * 0.55), Vector3(0.6, 0.7, 0.8)), Color("#d8dadb"))
+
+## A gable roof over box bx, its ridge along the longer side: shingles, white fascia boards along the
+## eaves, soffits underneath, and gable ends in the wall colour.
 func _gable(st: SurfaceTool, bx: AABB, roof: Color, wall: Color) -> void:
 	var p := bx.position + Vector3(0, bx.size.y, 0)
-	var ov := 0.35
-	var rh := 1.7
+	var ov := 0.4
+	var rh := 1.8
 	var sx := bx.size.x
 	var sz := bx.size.z
-	if sx >= sz:
-		var r0 := p + Vector3(-ov, rh, sz / 2)
-		var r1 := p + Vector3(sx + ov, rh, sz / 2)
-		_quad(st, p + Vector3(-ov, -0.2, -ov), p + Vector3(sx + ov, -0.2, -ov), r1, r0, roof)
-		_quad(st, r0, r1, p + Vector3(sx + ov, -0.2, sz + ov), p + Vector3(-ov, -0.2, sz + ov), roof.darkened(0.1))
-		for e in [0.0, sx]:
-			var a := p + Vector3(e, 0, 0)
-			var bb := p + Vector3(e, 0, sz)
-			var top := p + Vector3(e, rh, sz / 2)
-			if e == sx: _tri(st, a, top, bb, wall)
-			else: _tri(st, bb, top, a, wall)
+	var trim := Color("#f8f6f0")
+	var seed := 0.0
+	var long_x := sx >= sz
+	# work in the roof's own frame: L along the ridge, W across it
+	var L := sx if long_x else sz
+	var W := sz if long_x else sx
+	var P := func(l: float, w: float, h: float) -> Vector3: return p + (Vector3(l, h, w) if long_x else Vector3(w, h, l))
+	var slope := sqrt((W / 2 + ov) * (W / 2 + ov) + (rh + 0.2) * (rh + 0.2))
+	var e0a: Vector3 = P.call(-ov, -ov, -0.2)
+	var e0b: Vector3 = P.call(L + ov, -ov, -0.2)
+	var e1a: Vector3 = P.call(-ov, W + ov, -0.2)
+	var e1b: Vector3 = P.call(L + ov, W + ov, -0.2)
+	var ra: Vector3 = P.call(-ov, W / 2, rh)
+	var rb: Vector3 = P.call(L + ov, W / 2, rh)
+	var flip := not long_x
+	# the two slopes (shingle rows run along the ridge), winding chosen so they face outwards
+	if not flip:
+		_quad(st, e0a, e0b, rb, ra, roof, Rect2(0, 0, L + ov * 2, slope), Vector2(4, seed))
+		_quad(st, ra, rb, e1b, e1a, roof.darkened(0.08), Rect2(0, slope, L + ov * 2, -slope), Vector2(4, seed))
 	else:
-		var r0 := p + Vector3(sx / 2, rh, -ov)
-		var r1 := p + Vector3(sx / 2, rh, sz + ov)
-		_quad(st, r0, r1, p + Vector3(-ov, -0.2, sz + ov), p + Vector3(-ov, -0.2, -ov), roof)
-		_quad(st, p + Vector3(sx + ov, -0.2, -ov), p + Vector3(sx + ov, -0.2, sz + ov), r1, r0, roof.darkened(0.1))
-		for e in [0.0, sz]:
-			var a := p + Vector3(0, 0, e)
-			var bb := p + Vector3(sx, 0, e)
-			var top := p + Vector3(sx / 2, rh, e)
-			if e == 0.0: _tri(st, a, top, bb, wall)
-			else: _tri(st, bb, top, a, wall)
+		_quad(st, ra, rb, e0b, e0a, roof, Rect2(0, slope, L + ov * 2, -slope), Vector2(4, seed))
+		_quad(st, e1a, e1b, rb, ra, roof.darkened(0.08), Rect2(0, 0, L + ov * 2, slope), Vector2(4, seed))
+	# soffits under the eaves, facing down
+	var s0a: Vector3 = P.call(-ov, 0, -0.2)
+	var s0b: Vector3 = P.call(L + ov, 0, -0.2)
+	var s1a: Vector3 = P.call(-ov, W, -0.2)
+	var s1b: Vector3 = P.call(L + ov, W, -0.2)
+	if not flip:
+		_quad(st, e0a, s0a, s0b, e0b, trim.darkened(0.1)); _quad(st, s1a, e1a, e1b, s1b, trim.darkened(0.1))
+	else:
+		_quad(st, e0b, s0b, s0a, e0a, trim.darkened(0.1)); _quad(st, s1b, e1b, e1a, s1a, trim.darkened(0.1))
+	# fascia boards along the eaves
+	for w in [-ov, W + ov]:
+		var a: Vector3 = P.call(-ov, w, -0.2)
+		var bb: Vector3 = P.call(L + ov, w, -0.2)
+		var lo := Vector3(minf(a.x, bb.x), a.y - 0.2, minf(a.z, bb.z)) - Vector3(0.04, 0, 0.04)
+		var hi := Vector3(maxf(a.x, bb.x), a.y, maxf(a.z, bb.z)) + Vector3(0.04, 0, 0.04)
+		_box(st, AABB(lo, hi - lo), trim)
+	# a ridge cap
+	var rlo := Vector3(minf(ra.x, rb.x), ra.y - 0.05, minf(ra.z, rb.z)) - Vector3(0.1, 0, 0.1)
+	var rhi := Vector3(maxf(ra.x, rb.x), ra.y + 0.08, maxf(ra.z, rb.z)) + Vector3(0.1, 0, 0.1)
+	_box(st, AABB(rlo, rhi - rlo), roof.darkened(0.2))
+	# gable ends
+	for l in [0.0, L]:
+		var a: Vector3 = P.call(l, 0, 0)
+		var bb: Vector3 = P.call(l, W, 0)
+		var top: Vector3 = P.call(l, W / 2, rh)
+		var out: Vector3 = (P.call(l, 0, 0) - P.call(L / 2, 0, 0)).normalized()
+		if (top - a).cross(bb - a).dot(out) > 0: _tri(st, a, bb, top, wall)
+		else: _tri(st, bb, a, top, wall)
 
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
-	var n := (b - a).cross(c - a).normalized()
+	var n := (c - a).cross(b - a).normalized()
 	st.set_normal(n); st.set_color(col); st.set_uv2(Vector2.ZERO); st.set_uv(Vector2.ZERO)
 	st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
 
@@ -387,8 +499,8 @@ func _props() -> void:
 	var lmi := _multi(head, lamps); for t in lmi.multimesh.instance_count: lmi.multimesh.set_instance_transform(t, lmi.multimesh.get_instance_transform(t).translated(Vector3(0, 4.6, 0)))
 	lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# a few real lights that follow you round at night, on the lamps nearest you
-	for i in 10:
-		var o := OmniLight3D.new(); o.omni_range = 11.0; o.light_color = Color("#ffcf87"); o.light_energy = 0.0; o.shadow_enabled = false
+	for i in 16:
+		var o := OmniLight3D.new(); o.omni_range = 13.0; o.omni_attenuation = 1.4; o.light_color = Color("#ffc677"); o.light_energy = 0.0; o.shadow_enabled = false
 		add_child(o); lamp_lights.append(o)
 
 func _multi(mesh: Mesh, xf: Array[Transform3D]) -> MultiMeshInstance3D:
@@ -445,7 +557,7 @@ func _palm_mesh() -> ArrayMesh:
 			var lc := leaf.darkened(0.1 * (k % 2))
 			_quad(st, p0 - side * w0, p0 + side * w0, p1 + side * w1, p1 - side * w1, lc)
 			_quad(st, p1 - side * w1, p1 + side * w1, p0 + side * w0, p0 - side * w0, lc.darkened(0.15))
-	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.9
+	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.9
 	st.set_material(m)
 	return st.commit()
 
@@ -481,13 +593,19 @@ func _collision() -> void:
 				if ok: h += 1
 			for yy in h:
 				for xx in w: used[Town.idx(x + xx, y + yy)] = 1
-			_add_box(wbody if is_water(Town.t_at(x, y)) else body, Rect2(x, y, w, h), 4.0)
+			# buildings are tall enough to cover the house roofs, so the camera can't swing into them
+			_add_box(wbody if is_water(Town.t_at(x, y)) else body, Rect2(x, y, w, h), 4.0 if kind == 2 or Town.t_at(x, y) in [T.FENCE, T.HWALL, T.WALL] else 7.5)
 	# palm trunks
 	for y in Town.MH:
 		for x in Town.MW:
 			if Town.t_at(x, y) == T.TREE:
 				var cs := CollisionShape3D.new(); var c := CylinderShape3D.new(); c.radius = 0.3; c.height = 4.0
 				cs.shape = c; cs.position = w3(x + 0.5, y + 0.5, 2.0); body.add_child(cs)
+	# porch roofs: the camera bumps into them, you walk under them
+	var pbody := StaticBody3D.new(); pbody.collision_layer = 4; add_child(pbody)
+	for a in porches:
+		var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = a.size
+		cs.shape = bs; cs.position = a.get_center(); pbody.add_child(cs)
 	# the edges of the map
 	for r in [Rect2(-1, -1, Town.MW + 2, 1), Rect2(-1, Town.MH, Town.MW + 2, 1), Rect2(-1, 0, 1, Town.MH), Rect2(Town.MW, 0, 1, Town.MH)]:
 		_add_box(body, r, 10.0)
@@ -499,10 +617,10 @@ func _add_box(body: StaticBody3D, r: Rect2, h: float) -> void:
 	body.add_child(cs)
 
 # ---------- night ----------
-## Lamps glow at night; the ten nearest you cast real light.
+## Lamps glow at night; the sixteen nearest you cast real pools of light.
 func update_night(dk: float, near: Vector3) -> void:
 	var on := clampf(dk / 0.4, 0.0, 1.0)
-	lamp_mat.emission_energy_multiplier = on * 4.0
+	lamp_mat.emission_energy_multiplier = on * 2.5
 	bld_mat.set_shader_parameter("night", on)
 	var lst: Array = Town.lamps.duplicate()
 	var p2 := Vector2(near.x, near.z) / TS
@@ -511,4 +629,4 @@ func update_night(dk: float, near: Vector3) -> void:
 		var o := lamp_lights[i]
 		if i < lst.size():
 			o.position = w3(lst[i].x, lst[i].y, 4.3)
-			o.light_energy = on * 2.2
+			o.light_energy = on * 3.0
