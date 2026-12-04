@@ -159,7 +159,7 @@ func _process(dt: float) -> void:
 		"power": prompt.text = "[F] Cast when the ring is green    [WASD] Move the marker    [Backspace] Stop"
 		"wait", "tap", "nibble", "fake": prompt.text = "Watch the bobber…    [Hold F] Reel    [A][D] Twitch    [Backspace] Reel in"
 		"bite": prompt.text = "STRIKE! [F]"
-		"reel": prompt.text = "[Hold F] Reel    [A][D] Pull against it    Keep the tension in the band"
+		"reel": prompt.text = "[Hold F] Reel, keep the needle in the green    [A][D] Steer the fish back to the middle"
 		"lift": prompt.text = "LIFT IT OUT! [F]"
 	if card.visible or shop.visible: prompt.text = ""
 	# the story and Lou's order, top right
@@ -171,6 +171,53 @@ func _process(dt: float) -> void:
 	goals.text = "\n".join(gl)
 	goals.visible = not help.visible and not journal.visible
 	meter.queue_redraw()
+
+## The fight panel, as in the 2D game: what the fish is doing, then three gauges. TENSION (keep the needle
+## in the green), REELED IN (or, at the end, how long you've got to lift it out) and FISH RUN: where the fish
+## has swung the line, left or right. Out in the red it strains the line, and all the way out it runs the line
+## sideways, so pull the other way (A / D) to steer it back to the middle, where you reel in fastest.
+func _draw_fight(vs: Vector2, f: Fishing) -> void:
+	var font := ThemeDB.fallback_font
+	var ink := Color("#22313a")
+	var muted := Color("#6b6f74")
+	var coral := Color("#e2583e")
+	var w := 520.0
+	var box := Rect2(vs.x / 2 - w / 2, vs.y - 196, w, 140)
+	meter.draw_rect(box, Color("#fbf3e2"))
+	meter.draw_rect(box, ink, false, 3)
+	var title := "Something HUGE is on!" if f.fish.pull > 0.85 else "Something big is on!" if f.fish.pull > 0.55 else "Fish on!"
+	var slipping: bool = f.strain > 0 and f.tension >= 1.0
+	var urgent := slipping
+	var note: Array = f.fight_note()
+	if slipping: title = "DRAG SLIPPING! Ease off!"
+	elif not note.is_empty(): title = note[0]; urgent = note[1]
+	elif absf(f.ang) > 0.55: title = "It's pulling the line %s! Pull %s" % (["right", "◀ left (A)"] if f.ang > 0 else ["left", "right (D) ▶"]); urgent = true
+	meter.draw_string(font, box.position + Vector2(0, 26), title, HORIZONTAL_ALIGNMENT_CENTER, w, 20, coral if urgent else ink)
+	var rows := [["TENSION", 40], ["REELED IN", 70], ["FISH RUN", 100]]
+	for row in rows:
+		var y: float = box.position.y + row[1]
+		meter.draw_string(font, Vector2(box.position.x + 16, y + 15), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, muted)
+		var r := Rect2(box.position.x + 116, y, w - 136, 20)
+		meter.draw_rect(r, Color("#e9dcc0"))
+		match row[0]:
+			"TENSION":
+				meter.draw_rect(Rect2(r.position.x + r.size.x * f.BAND[0], r.position.y, r.size.x * (f.BAND[1] - f.BAND[0]), r.size.y), Color("#8fd19e"))
+				meter.draw_rect(Rect2(r.position.x + r.size.x * clampf(f.tension, 0, 1) - 3, r.position.y - 4, 6, r.size.y + 8), coral if f.tension > f.BAND[1] else ink)
+			"REELED IN":
+				if f.state == "lift":
+					meter.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(f.lift_t / (f.LIFT_WIN + 0.1 * Game.rod_level()), 0, 1), r.size.y)), coral)
+				else: meter.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(f.progress, 0, 1), r.size.y)), Color("#2b7ea6"))
+			"FISH RUN":
+				meter.draw_rect(Rect2(r.position, Vector2(r.size.x * 0.22, r.size.y)), Color("#f3b7a8"))
+				meter.draw_rect(Rect2(r.position.x + r.size.x * 0.78, r.position.y, r.size.x * 0.22, r.size.y), Color("#f3b7a8"))
+				meter.draw_rect(Rect2(r.position.x + r.size.x / 2 - 1, r.position.y, 2, r.size.y), Color(ink, 0.4))
+				var fx := r.position.x + r.size.x * (0.5 + clampf(f.ang, -1, 1) * 0.5)
+				meter.draw_circle(Vector2(fx, r.position.y + r.size.y / 2), 9, coral if absf(f.ang) > 0.55 else Color("#2b7ea6"))
+				# which way you're pulling right now
+				if f.pull != 0:
+					var ax := r.position.x - 14 if f.pull < 0 else r.end.x + 4
+					meter.draw_string(font, Vector2(ax, r.position.y + 16), "◀" if f.pull < 0 else "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+		meter.draw_rect(r, ink, false, 2)
 
 ## What you can do standing (or floating) here.
 func _idle_prompt() -> String:
@@ -214,19 +261,4 @@ func _draw_meter() -> void:
 		meter.draw_rect(Rect2(x - 3, r.position.y - 6, 6, r.size.y + 12), Color.WHITE)
 		meter.draw_string(ThemeDB.fallback_font, r.position + Vector2(0, -10), "Power", HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
 	elif f.state == "reel" or f.state == "lift":
-		var w := 420.0
-		var r := Rect2(vs.x / 2 - w / 2, vs.y - 130, w, 20)
-		meter.draw_rect(r.grow(3), Color(0, 0, 0, 0.6))
-		meter.draw_rect(r, Color(0.2, 0.25, 0.3))
-		meter.draw_rect(Rect2(r.position.x + f.BAND[0] * w, r.position.y, (f.BAND[1] - f.BAND[0]) * w, r.size.y), Color(0.56, 0.82, 0.62, 0.55))
-		var tc := Color("#e2583e") if f.tension > f.BAND[1] else Color.WHITE
-		var x := r.position.x + clampf(f.tension, 0, 1) * w
-		meter.draw_rect(Rect2(x - 3, r.position.y - 5, 6, r.size.y + 10), tc)
-		meter.draw_string(ThemeDB.fallback_font, r.position + Vector2(0, -8), "Tension", HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
-		var p := Rect2(r.position.x, r.position.y + 34, w, 12)
-		meter.draw_rect(p.grow(2), Color(0, 0, 0, 0.6))
-		meter.draw_rect(Rect2(p.position, Vector2(clampf(f.progress, 0, 1) * w, p.size.y)), Color("#f6c86d"))
-		meter.draw_string(ThemeDB.fallback_font, p.position + Vector2(w + 8, 11), "Line in", HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
-		var note := f.fight_note()
-		if not note.is_empty():
-			meter.draw_string(ThemeDB.fallback_font, Vector2(vs.x / 2 - 220, r.position.y - 34), note[0], HORIZONTAL_ALIGNMENT_CENTER, 440, 26, Color("#ffcf6e") if note[1] else Color.WHITE)
+		_draw_fight(vs, f)
