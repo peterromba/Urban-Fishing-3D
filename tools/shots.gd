@@ -46,6 +46,7 @@ func _run() -> void:
 		_view(Vector2(40.5, 112.0), PI / 2, 0.3, -0.25, 20.0); await _wait(30); await _shot("look-day")
 		Game.S.min = 21 * 60.0
 		_view(Vector2(10.0, 11.2), PI / 2, 0.0, -0.3, 10.0); await _wait(30); await _shot("look-night")
+		_view(Vector2(40.5, 112.0), PI / 2, 0.3, -0.05, 6.0); await _wait(30); await _shot("look-downtown-night")
 		get_tree().quit(); return
 	_view(main.START, PI / 2); await _wait(30); await _shot("01-home-pond")
 	if "quick" not in OS.get_cmdline_user_args():
