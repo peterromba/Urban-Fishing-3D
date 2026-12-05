@@ -65,7 +65,7 @@ func show_page(parts: Array, btn: String, then := Callable()) -> void:
 func close() -> void:
 	visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if tab in ["tip", "page", "boats"]: tab = "sell"
+	if tab in ["tip", "page", "boats", "slam"]: tab = "sell"
 	where = "lou"
 	closed.emit()
 
@@ -210,24 +210,47 @@ func _draw_marina() -> void:
 	var first: Button = null
 	_label("MULLET BAY MARINA · FUEL, ICE, SQUID", 15, Color("#2b7ea6"))
 	_label("\"%s\"" % hello, 28)
+	var tabs := HBoxContainer.new(); tabs.add_theme_constant_override("separation", 8); body.add_child(tabs)
+	var tb := _button("Boats & tackle", func(): tab = "boats"; _rebuild(), true, tab == "boats", tabs)
+	var ts := _button("Mullet Bay Slam", func(): tab = "slam"; _rebuild(), true, tab == "slam", tabs)
 	var scroll := ScrollContainer.new(); scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 6); scroll.add_child(list)
-	for g in Game.gear_at("marina"):
+	if tab == "slam":
+		for p in Story.slam_parts():
+			match p[0]:
+				"btn":
+					if p[1] == "sign": first = _button("Sign up ($20)", _slam_sign, S.cash >= 20, true, list)
+					else: first = _button("Weigh in now", _slam_weigh, Game.hour() < 19, true, list)
+				_: _label(p[1], 18 if p[0] != "sub" else 15, Color("#6b6f74") if p[0] == "sub" else Color("#1d3b4f"), list)
+		var wins: int = S.trophies.filter(func(t): return int(t.place) == 1).size()
+		if not S.trophies.is_empty(): _label("Your Slam finishes: %d, with %d win%s." % [S.trophies.size(), wins, "" if wins == 1 else "s"], 15, Color("#6b6f74"), list)
+	for g in (Game.gear_at("marina") if tab != "slam" else []):
 		var gd: Dictionary = g
 		var owned := Game.owns(g)
 		var locked := Game.locked(g)
 		var btn := "Owned" if owned else "Needs a better rod" if locked else Game.money(g.price)
 		var b := _row(g.n, g.ds, btn, func(): _buy(gd), not owned and not locked and S.cash >= int(g.price))
 		if first == null and not b.disabled: first = b
-	if S.gear.has("skiff"):
+	if tab == "slam": pass
+	elif S.gear.has("skiff"):
 		_label("The COFFEE CAN is tied up at the end of the docks. Walk out to it and press K." if Boats.parked().has("skiff") else "You have the COFFEE CAN out. Tie it up at any dock or bank with K.", 15, Color("#6b6f74"), list)
 	else: _label("Lou still buys the fish. We just sell the stuff to catch them. The good stuff's past the channel markers.", 15, Color("#6b6f74"), list)
 	var foot := HBoxContainer.new(); foot.add_theme_constant_override("separation", 18); body.add_child(foot)
 	_label("Cash %s    Cooler %d/%d    Rep %d" % [Game.money(S.cash), S.cooler.size(), S.cooler_cap, int(S.rep)], 20, Color("#1d3b4f"), foot).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var back := _button("Back outside  [Esc]", close, true, true, foot)
-	if first == null: first = back
+	if first == null: first = ts if tab == "boats" else tb
 	_focus.call_deferred(first)
+
+func _slam_sign() -> void:
+	if Story.sign_up(): Sound.play("cash", -6.0); hello = "You're in. Go catch something."
+	_rebuild()
+
+func _slam_weigh() -> void:
+	var r := Story.weigh_in()
+	if r.is_empty(): _rebuild(); return
+	Sound.play("cash", -4.0)
+	show_page(r, "Back to the counter", func(): where = "marina"; tab = "slam"; _rebuild())
 
 func _focus(b: Button) -> void:
 	if is_instance_valid(b) and b.is_inside_tree(): b.grab_focus()

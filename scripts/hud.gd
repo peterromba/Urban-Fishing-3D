@@ -169,6 +169,8 @@ func _process(dt: float) -> void:
 	var gl := []
 	var g := Story.goal_text()
 	if g != "": gl.append(g)
+	var tc := Story.tour_chip()
+	if tc != "": gl.append(tc)
 	var o = Game.cur_order()
 	if o != null: gl.append("Lou's order: done ✓" if Game.S.order.done else "Lou wants: %s (%d/%d)" % [o.s, mini(Game.order_matches().size(), int(o.count)), int(o.count)])
 	goals.text = "\n".join(gl)
