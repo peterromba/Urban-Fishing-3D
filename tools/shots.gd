@@ -378,6 +378,7 @@ func _pose_test() -> void:
 	var at := Vector2(10.0, 16.35)
 	_view(at, PI / 2, PI - 0.5, -0.12, 3.2); await _wait(20); await _shot("ps-01-idle")
 	_view(at, PI / 2, PI, -0.05, 1.3); await _wait(10); await _shot("ps-02-face")
+	_view(at, PI / 2, PI - 0.55, 0.0, 0.8); await _wait(10); await _shot("ps-02b-close")
 	# walking and running east along the bank, seen from the side
 	_view(Vector2(6.0, 15.5), 0.0, -PI / 2, -0.1, 4.0); await _wait(10)
 	Input.action_press("right"); await _wait(14); await _shot("ps-03-walk"); await _wait(5); await _shot("ps-03b-walk")

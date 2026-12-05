@@ -1,20 +1,21 @@
 class_name Angler
 extends Node3D
-## You, the angler: a jointed low-poly figure (hips, spine, chest, head, shoulders, elbows, wrists, hips,
-## knees and ankles) holding a spinning rod with a working reel, and the poses that move it: walking and
+## You, the angler: a jointed figure of smooth, shaped body parts in a person's proportions (about seven
+## and a half heads tall) on hips, spine, chest, head, shoulders, elbows, wrists, knees and ankles; each
+## limb ends in a rounded joint the next one turns in. He holds a spinning rod with a working reel, and the poses that move it: walking and
 ## running, carrying the rod, the wind-up and the cast, holding the rod out in front, cranking the reel,
 ## the hookset, leaning back into a fight and lifting the fish out. The left hand finds the reel handle
 ## or the rod butt (or the paddle) by two-bone IK, so it stays on whatever it's holding.
 ##
-## Forward is -Z. A positive x turn swings a limb forward (and tips the rod up); the hips are 0.85 m up.
+## Forward is -Z. A positive x turn swings a limb forward (and tips the rod up); the hips are 0.92 m up.
 
-const HIP_Y := 0.85
+const HIP_Y := 0.92
 const UPPER := 0.29    # shoulder to elbow
 const FORE := 0.27     # elbow to the middle of the hand
-const THIGH := 0.41
-const SHIN := 0.34
+const THIGH := 0.44
+const SHIN := 0.4
 
-const SKIN := "#e0ac85"
+const SKIN := "#d9a27c"
 const SHIRT := "#2a9d8f"
 const SHORTS := "#3b6ea5"
 const WADERS := "#4a5a3a"
@@ -98,88 +99,146 @@ func _joint(parent: Node3D, pos: Vector3) -> Node3D:
 	var n := Node3D.new(); n.position = pos; parent.add_child(n)
 	return n
 
+## A smooth body part: a skin stretched over a stack of cross-sections, top to bottom. Each one is
+## [y, half width, depth in front, depth behind, x centre, z centre]; n above 2 squares the section off
+## (a ribcage, a fist, a shoe), 2 is an ellipse. The ends close to a point, so give them small sections.
+func _loft(rings: Array, seg := 20, n := 2.0) -> ArrayMesh:
+	var rs := rings.duplicate()
+	rs.sort_custom(func(a, b): return a[0] > b[0])
+	# close both ends
+	var top: Array = rs[0].duplicate(); top[0] += 0.001; top[1] = 0.0005; top[2] = 0.0005; top[3] = 0.0005
+	var bot: Array = rs[-1].duplicate(); bot[0] -= 0.001; bot[1] = 0.0005; bot[2] = 0.0005; bot[3] = 0.0005
+	rs.push_front(top); rs.push_back(bot)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var e := 2.0 / n
+	for r in rs:
+		var x0: float = r[4] if r.size() > 4 else 0.0
+		var z0: float = r[5] if r.size() > 5 else 0.0
+		for k in seg:
+			var a := TAU * k / seg
+			var c := cos(a); var sn := sin(a)
+			var cx := signf(sn) * pow(absf(sn), e)
+			var cz := signf(c) * pow(absf(c), e)
+			st.add_vertex(Vector3(x0 + float(r[1]) * cx, r[0], z0 - (float(r[2]) if c > 0.0 else float(r[3])) * cz))
+	for i in rs.size() - 1:
+		for k in seg:
+			var a := i * seg + k
+			var b := i * seg + (k + 1) % seg
+			var c2 := (i + 1) * seg + k
+			var d := (i + 1) * seg + (k + 1) % seg
+			st.add_index(a); st.add_index(c2); st.add_index(b)
+			st.add_index(b); st.add_index(c2); st.add_index(d)
+	st.generate_normals()
+	return st.commit()
+
+## The rounded end of a limb: three sections closing a section of half width w (f in front, b behind)
+## into a dome, upward or downward from y.
+func _dome(y: float, w: float, f: float, b: float, up: bool, x0 := 0.0, z0 := 0.0) -> Array:
+	var out := []
+	for deg in [32.0, 60.0, 82.0]:
+		var t := deg_to_rad(deg)
+		out.append([y + (1.0 if up else -1.0) * w * sin(t), w * cos(t), f * cos(t), b * cos(t), x0, z0])
+	return out
+
 func _ready() -> void:
-	var skin := _mat(SKIN, 0.7)
-	var shirt := _mat(SHIRT)
-	var shirt_lt := _mat("#4fb8aa")
+	var skin := _mat(SKIN, 0.62)
+	var shirt := _mat(SHIRT, 0.85)
+	var shirt_lt := _mat("#3fae9f", 0.85)
 	var dark := _mat("#2b2b2b", 0.5)
 	pelvis = _joint(self, Vector3(0, HIP_Y, 0))
-	# shorts: a rounded seat, and a belt
-	seat_mat = _mat(SHORTS)
-	_mesh(pelvis, _cap(0.17, 0.42), seat_mat, Vector3(0, -0.02, 0), Vector3(0, 0, PI / 2), Vector3(0.9, 1, 0.78))
-	_mesh(pelvis, _cyl(0.175, 0.18, 0.05, 16), _mat("#5a3f2a"), Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(1.08, 1, 0.82))
-	_mesh(pelvis, _box(Vector3(0.07, 0.05, 0.02)), _mat("#c9b27a", 0.3), Vector3(0, 0.1, -0.15))
+	# shorts: the seat, and a leg on each thigh
+	seat_mat = _mat(SHORTS, 0.9)
+	_mesh(pelvis, _loft([[0.12, 0.15, 0.105, 0.1], [0.05, 0.16, 0.11, 0.115], [-0.04, 0.166, 0.112, 0.125], [-0.11, 0.15, 0.095, 0.105]] + _dome(-0.11, 0.15, 0.095, 0.105, false).slice(0, 2), 22, 2.3), seat_mat, Vector3.ZERO)
 	for sx in [-1, 1]:
-		var hip := _joint(pelvis, Vector3(0.105 * sx, -0.02, 0))
-		var short := _mat(SHORTS)
-		_mesh(hip, _cap(0.085, 0.34), short, Vector3(0, -0.14, 0))                 # the shorts leg
+		var hip := _joint(pelvis, Vector3(0.09 * sx, -0.02, 0))
+		var short := _mat(SHORTS, 0.9)
+		_mesh(hip, _loft(_dome(0.0, 0.088, 0.09, 0.095, true) + [[0.0, 0.088, 0.09, 0.095], [-0.15, 0.083, 0.086, 0.088], [-0.3, 0.081, 0.082, 0.082], [-0.302, 0.062, 0.064, 0.064]], 18), short, Vector3.ZERO)
 		var knee := _joint(hip, Vector3(0, -THIGH, 0))
-		var shin := _mat(SKIN, 0.7)
-		_mesh(hip, _cap(0.058, 0.2), shin, Vector3(0, -0.33, 0))                   # the bit of thigh below the shorts
-		_mesh(knee, _cap(0.054, SHIN + 0.06), shin, Vector3(0, -SHIN / 2, 0))
-		_mesh(knee, _cyl(0.05, 0.05, 0.05), _mat("#f2f2f2"), Vector3(0, -SHIN + 0.04, 0))   # a sock
+		var shin := _mat(SKIN, 0.62)
+		# the thigh below the shorts, into a rounded knee
+		_mesh(hip, _loft([[-0.22, 0.068, 0.07, 0.07], [-0.34, 0.058, 0.06, 0.06], [-THIGH, 0.05, 0.052, 0.05]] + _dome(-THIGH, 0.05, 0.052, 0.05, false), 16), shin, Vector3.ZERO)
+		# the lower leg: a knee, the calf swelling behind, down to a narrow ankle
+		_mesh(knee, _loft(_dome(0.0, 0.05, 0.052, 0.05, true) + [[0.0, 0.05, 0.052, 0.05], [-0.05, 0.049, 0.046, 0.053], [-0.13, 0.049, 0.043, 0.062], [-0.25, 0.039, 0.036, 0.044], [-0.34, 0.031, 0.032, 0.034], [-SHIN - 0.02, 0.03, 0.032, 0.033]], 16), shin, Vector3.ZERO)
 		var ankle := _joint(knee, Vector3(0, -SHIN, 0))
+		_mesh(ankle, _cyl(0.036, 0.035, 0.05, 14), _mat("#f2f2f2"), Vector3(0, 0.015, 0.0))   # a sock
+		# a sneaker: built heel to toe along the foot, then laid flat
 		var shoe := _mat("#f2f2f2", 0.6)
-		_mesh(ankle, _cap(0.06, 0.27), shoe, Vector3(0, -0.035, -0.05), Vector3(PI / 2, 0, 0), Vector3(1.05, 1, 0.75))
-		_mesh(ankle, _box(Vector3(0.12, 0.022, 0.27)), _mat("#3a3d41"), Vector3(0, -0.075, -0.05))   # the sole
-		_mesh(ankle, _box(Vector3(0.122, 0.02, 0.05)), _mat("#e2583e"), Vector3(0, -0.03, 0.02))       # a stripe
+		var up := [[0.088, 0.02, 0.03, 0.03, 0.0, 0.045], [0.07, 0.04, 0.052, 0.035, 0.0, 0.045], [0.02, 0.046, 0.078, 0.035, 0.0, 0.045], [-0.04, 0.048, 0.06, 0.035, 0.0, 0.045],
+			[-0.1, 0.052, 0.037, 0.035, 0.0, 0.045], [-0.16, 0.046, 0.024, 0.033, 0.0, 0.045], [-0.188, 0.026, 0.013, 0.028, 0.0, 0.045]]
+		_mesh(ankle, _loft(up, 16, 2.5), shoe, Vector3.ZERO, Vector3(PI / 2, 0, 0))
+		var sole := []
+		for r in up: sole.append([r[0], float(r[1]) + 0.004, 0.006, 0.012, 0.0, 0.072])
+		_mesh(ankle, _loft(sole, 16, 2.6), _mat("#3a3d41"), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+		_mesh(ankle, _box(Vector3(0.1, 0.014, 0.05)), _mat("#e2583e"), Vector3(0, -0.03, -0.07), Vector3(0.5, 0, 0))   # a stripe over the laces
 		hips.append(hip); knees.append(knee); ankles.append(ankle)
 		leg_mats.append(short); leg_mats.append(shin); shoe_mats.append(shoe)
 	spine = _joint(pelvis, Vector3(0, 0.1, 0))
-	# the shirt: a barrel of a chest over a softer belly, untucked, with a collar, buttons and a pocket
-	_mesh(spine, _cap(0.2, 0.5), shirt, Vector3(0, 0.2, 0), Vector3.ZERO, Vector3(1.12, 1, 0.74))
-	_mesh(spine, _cyl(0.205, 0.215, 0.12, 16), shirt, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3(1.1, 1, 0.8))
+	# the shirt: a loose fishing shirt hanging untucked over the shorts, fuller at the chest
+	var torso := [[-0.1, 0.166, 0.112, 0.112], [0.0, 0.156, 0.108, 0.1], [0.12, 0.153, 0.11, 0.098], [0.25, 0.16, 0.12, 0.105], [0.36, 0.165, 0.125, 0.11], [0.43, 0.164, 0.12, 0.108]]
+	_mesh(spine, _loft(torso, 24, 2.35), shirt, Vector3.ZERO)
 	chest = _joint(spine, Vector3(0, 0.42, 0))
-	_mesh(chest, _cap(0.13, 0.5), shirt, Vector3(0, -0.06, 0), Vector3(0, 0, PI / 2), Vector3(0.85, 1, 0.75))   # the shoulders
+	# the shoulders, sloping up into the collar
+	_mesh(chest, _loft([[-0.11, 0.168, 0.123, 0.11], [-0.05, 0.185, 0.118, 0.108], [-0.01, 0.18, 0.105, 0.1], [0.02, 0.14, 0.085, 0.088], [0.045, 0.095, 0.068, 0.074], [0.06, 0.068, 0.06, 0.066]], 24, 2.3), shirt, Vector3.ZERO)
 	for sx in [-1, 1]:
-		_mesh(chest, _box(Vector3(0.08, 0.018, 0.06)), shirt_lt, Vector3(0.05 * sx, 0.045, -0.095), Vector3(0.35, 0, -0.3 * sx))   # collar
-	for i in 4: _mesh(chest, _sph(0.011), _mat("#f2efe6"), Vector3(0, -0.05 - i * 0.09, -0.152 + i * 0.004))     # buttons
-	_mesh(chest, _box(Vector3(0.09, 0.09, 0.01)), shirt_lt, Vector3(-0.1, -0.1, -0.142))                        # pocket
-	_mesh(chest, _box(Vector3(0.02, 0.06, 0.008)), _mat("#e2583e"), Vector3(-0.08, -0.07, -0.15))              # a pencil in it
-	# chest waders: a bib and braces, only in the storm drain
+		_mesh(chest, _box(Vector3(0.075, 0.012, 0.05)), shirt_lt, Vector3(0.045 * sx, 0.055, -0.07), Vector3(0.75, 0, -0.35 * sx))   # collar
+	_mesh(chest, _box(Vector3(0.028, 0.5, 0.006)), shirt_lt, Vector3(0, -0.2, -0.1225), Vector3(-0.02, 0, 0))                    # the button placket
+	for i in 5: _mesh(chest, _sph(0.007), _mat("#f2efe6"), Vector3(0, -0.02 - i * 0.095, -0.126 + i * 0.0018))                     # buttons
+	for sx in [-1, 1]:
+		_mesh(chest, _box(Vector3(0.085, 0.085, 0.006)), shirt_lt, Vector3(0.085 * sx, -0.09, -0.118), Vector3(0, -0.2 * sx, 0))     # chest pockets
+		_mesh(chest, _box(Vector3(0.089, 0.028, 0.008)), shirt, Vector3(0.085 * sx, -0.052, -0.12), Vector3(0, -0.2 * sx, 0))        # and their flaps
+	# chest waders: up to the chest all round, with braces, only in the storm drain
 	bib = Node3D.new(); spine.add_child(bib); bib.visible = false
 	var wm := _mat(WADERS, 0.5)
-	_mesh(bib, _box(Vector3(0.3, 0.3, 0.02)), wm, Vector3(0, 0.14, -0.155))
-	_mesh(bib, _cyl(0.212, 0.222, 0.3, 16), wm, Vector3(0, 0.08, 0), Vector3.ZERO, Vector3(1.12, 1, 0.82))
+	var wr := []
+	for r in torso.slice(0, 4): wr.append([r[0], float(r[1]) + 0.008, float(r[2]) + 0.008, float(r[3]) + 0.008])
+	wr.append([0.3, 0.17, 0.131, 0.115])
+	_mesh(bib, _loft(wr, 24, 2.35), wm, Vector3.ZERO)
 	for sx in [-1, 1]:
-		_mesh(bib, _box(Vector3(0.035, 0.36, 0.015)), wm, Vector3(0.11 * sx, 0.34, -0.15), Vector3(0, 0, 0.12 * sx))
-		_mesh(bib, _box(Vector3(0.035, 0.42, 0.015)), wm, Vector3(0.11 * sx, 0.32, 0.13), Vector3(0, 0, -0.12 * sx))
-	# the head: neck, face, ears, a moustache, sunburnt nose, and Lou's cap over shaggy hair
-	_mesh(chest, _cyl(0.055, 0.06, 0.12), skin, Vector3(0, 0.08, 0))
-	head = _joint(chest, Vector3(0, 0.13, 0))
-	_mesh(head, _sph(0.145), skin, Vector3(0, 0.12, 0), Vector3.ZERO, Vector3(0.95, 1.08, 1.0))
-	_mesh(head, _sph(0.1), skin, Vector3(0, 0.04, -0.04), Vector3.ZERO, Vector3(1.05, 0.8, 1.0))                 # jaw
+		_mesh(bib, _box(Vector3(0.035, 0.24, 0.012)), wm, Vector3(0.09 * sx, 0.4, -0.118), Vector3(0.12, 0, 0.1 * sx))
+		_mesh(bib, _box(Vector3(0.035, 0.26, 0.012)), wm, Vector3(0.09 * sx, 0.4, 0.105), Vector3(-0.08, 0, -0.1 * sx))
+	# the neck and head: a skull with a jaw and chin, nose, ears, brows and eyes, short hair under a ball cap
+	_mesh(chest, _loft([[0.02, 0.058, 0.054, 0.06], [0.08, 0.05, 0.05, 0.054, 0.0, -0.008], [0.17, 0.05, 0.05, 0.05, 0.0, -0.014]], 14), skin, Vector3.ZERO)
+	head = _joint(chest, Vector3(0, 0.11, -0.012))
+	head.scale = Vector3.ONE * 1.08
+	var skull := [[0.012, 0.036, 0.03, 0.03, 0.0, -0.055], [0.026, 0.054, 0.046, 0.045, 0.0, -0.045], [0.048, 0.068, 0.078, 0.062, 0.0, -0.02], [0.075, 0.077, 0.097, 0.086],
+		[0.105, 0.081, 0.1, 0.095], [0.135, 0.082, 0.096, 0.1], [0.165, 0.083, 0.098, 0.102], [0.195, 0.079, 0.089, 0.098], [0.22, 0.064, 0.069, 0.08], [0.238, 0.035, 0.037, 0.045]]
+	_mesh(head, _loft(skull, 24, 2.15), skin, Vector3.ZERO)
+	_mesh(head, _loft([[0.142, 0.009, 0.007, 0.01, 0.0, -0.092], [0.115, 0.012, 0.017, 0.01, 0.0, -0.094], [0.097, 0.017, 0.027, 0.012, 0.0, -0.094], [0.086, 0.015, 0.014, 0.012, 0.0, -0.094]], 10), skin, Vector3.ZERO)   # nose
+	var brow := _mat("#4a3426", 0.9)
 	for sx in [-1, 1]:
-		_mesh(head, _sph(0.04), skin, Vector3(0.138 * sx, 0.11, 0.0), Vector3.ZERO, Vector3(0.45, 1, 0.8))       # ear
-		_mesh(head, _sph(0.019), _mat("#f7f3ea", 0.4), Vector3(0.05 * sx, 0.13, -0.132), Vector3.ZERO, Vector3(1, 0.85, 0.5))
-		_mesh(head, _sph(0.011), _mat("#1f2326", 0.3), Vector3(0.05 * sx, 0.13, -0.141))                         # eyes
-		_mesh(head, _box(Vector3(0.05, 0.012, 0.012)), _mat("#4a3426"), Vector3(0.05 * sx, 0.162, -0.137), Vector3(0, 0, -0.12 * sx))
-		_mesh(head, _sph(0.025), _mat("#6b4a33"), Vector3(0.022 * sx, 0.055, -0.13), Vector3(0, 0, 0.5 * sx), Vector3(1.4, 0.55, 0.6))   # moustache
-	_mesh(head, _sph(0.026), _mat("#e89a7a", 0.6), Vector3(0, 0.1, -0.15), Vector3.ZERO, Vector3(0.8, 1.0, 1.0))  # nose
-	_mesh(head, _box(Vector3(0.045, 0.008, 0.01)), _mat("#8a4d3e"), Vector3(0, 0.03, -0.141))                    # mouth
-	var hair := _mat("#5a3f2a", 0.9)
-	_mesh(head, _sph(0.152, true), hair, Vector3(0, 0.1, 0.02), Vector3(1.75, 0, 0), Vector3(1.0, 1.0, 0.85))    # the back of the head
-	var red := _mat("#e2583e", 0.7)
-	_mesh(head, _sph(0.16, true), red, Vector3(0, 0.19, 0.005), Vector3.ZERO, Vector3(1.0, 0.75, 1.04))       # the crown of the cap
-	_mesh(head, _cyl(0.155, 0.157, 0.035, 18), red, Vector3(0, 0.2, 0.005), Vector3.ZERO, Vector3(1.0, 1, 1.04))
-	_mesh(head, _cyl(0.12, 0.12, 0.014, 18), red, Vector3(0, 0.188, -0.15), Vector3(0.06, 0, 0), Vector3(0.95, 1, 0.75))   # the brim
-	_mesh(head, _sph(0.018), red, Vector3(0, 0.31, 0.005))
-	flashlight = SpotLight3D.new(); flashlight.position = Vector3(0.0, 0.225, -0.19); flashlight.rotation.x = -0.3
+		_mesh(head, _sph(0.028), skin, Vector3(0.084 * sx, 0.118, 0.012), Vector3(0, 0.35 * sx, 0), Vector3(0.32, 1.0, 0.62))       # ear
+		_mesh(head, _sph(0.0115), _mat("#f4f0e8", 0.35), Vector3(0.033 * sx, 0.136, -0.082), Vector3.ZERO, Vector3(1.45, 0.85, 0.6))   # eye
+		_mesh(head, _sph(0.0066), _mat("#3a2a1e", 0.25), Vector3(0.033 * sx, 0.1355, -0.0885), Vector3.ZERO, Vector3(1, 1, 0.5))        # iris
+		_mesh(head, _sph(0.014), skin, Vector3(0.033 * sx, 0.1475, -0.083), Vector3.ZERO, Vector3(1.5, 0.5, 0.7))                   # upper lid
+		_mesh(head, _sph(0.013), brow, Vector3(0.035 * sx, 0.16, -0.087), Vector3(0, 0.25 * sx, -0.12 * sx), Vector3(1.55, 0.3, 0.55))   # eyebrow
+	_mesh(head, _sph(0.02), _mat("#b0705f", 0.6), Vector3(0, 0.058, -0.0905), Vector3.ZERO, Vector3(1.05, 0.2, 0.4))             # mouth
+	_mesh(head, _sph(0.02), _mat("#d39a7a", 0.6), Vector3(0, 0.049, -0.089), Vector3.ZERO, Vector3(0.8, 0.22, 0.4))              # lower lip
+	# short hair round the back and sides, showing under the cap
+	var hair := _mat("#5d4331", 0.95)
+	_mesh(head, _loft([[0.055, 0.066, 0.001, 0.055, 0.0, 0.03], [0.09, 0.0835, 0.001, 0.066, 0.0, 0.03], [0.14, 0.0855, 0.001, 0.076, 0.0, 0.03], [0.2, 0.082, 0.001, 0.073, 0.0, 0.03], [0.23, 0.055, 0.001, 0.05, 0.0, 0.03]], 20, 2.15), hair, Vector3.ZERO)
+	for sx in [-1, 1]: _mesh(head, _box(Vector3(0.004, 0.04, 0.016)), hair, Vector3(0.081 * sx, 0.135, -0.014))                   # sideburns
+	# Lou's cap: a ball cap with a curved bill and a button on top
+	var red := _mat("#e2583e", 0.8)
+	_mesh(head, _loft([[0.166, 0.088, 0.103, 0.107], [0.2, 0.087, 0.099, 0.104], [0.232, 0.07, 0.076, 0.085], [0.252, 0.04, 0.042, 0.048], [0.26, 0.012, 0.014, 0.016]], 22, 2.15), red, Vector3.ZERO)
+	_mesh(head, _loft([[0.0, 0.08, 0.01, 0.012, 0.0, 0.0], [-0.05, 0.076, 0.012, 0.009, 0.0, 0.003], [-0.085, 0.056, 0.012, 0.006, 0.0, 0.006], [-0.1, 0.028, 0.01, 0.004, 0.0, 0.008]], 14, 2.2), _mat("#c8472f", 0.8), Vector3(0, 0.176, -0.085), Vector3(PI / 2 + 0.12, 0, 0))   # the bill
+	_mesh(head, _sph(0.01), red, Vector3(0, 0.262, 0.0))
+	flashlight = SpotLight3D.new(); flashlight.position = Vector3(0.0, 0.215, -0.13); flashlight.rotation.x = -0.3
 	flashlight.spot_range = 18.0; flashlight.spot_angle = 28.0; flashlight.spot_attenuation = 0.8
 	flashlight.light_color = Color(1.0, 0.95, 0.82); flashlight.light_energy = 0.0; flashlight.shadow_enabled = true
 	head.add_child(flashlight)
-	_mesh(head, _cyl(0.02, 0.024, 0.06), dark, Vector3(0.0, 0.225, -0.16), Vector3(PI / 2, 0, 0))               # the lamp on the cap
-	# the arms: short sleeves, bare forearms, hands with a thumb
+	_mesh(head, _cyl(0.008, 0.01, 0.03), dark, Vector3(0.0, 0.2, -0.108), Vector3(PI / 2, 0, 0))               # the lamp on the cap
+	# the arms: a short sleeve over the shoulder, the upper arm, a forearm narrowing to the wrist, and a hand
 	for sx in [-1, 1]:
-		var sh := _joint(chest, Vector3(0.235 * sx, -0.04, 0))
-		_mesh(sh, _cap(0.082, 0.22), shirt, Vector3(0, -0.06, 0))                                               # sleeve
-		_mesh(sh, _cap(0.055, UPPER + 0.05), skin, Vector3(0, -UPPER / 2 - 0.01, 0))
+		var sh := _joint(chest, Vector3(0.19 * sx, -0.05, 0))
+		_mesh(sh, _loft([[0.046, 0.02, 0.03, 0.03, -0.014 * sx], [0.036, 0.04, 0.046, 0.046, -0.008 * sx], [0.015, 0.052, 0.055, 0.055], [-0.02, 0.055, 0.057, 0.057], [-0.09, 0.054, 0.055, 0.055], [-0.165, 0.053, 0.053, 0.053], [-0.167, 0.043, 0.043, 0.043]], 16), shirt, Vector3.ZERO)   # sleeve
+		_mesh(sh, _loft([[-0.1, 0.044, 0.046, 0.044], [-0.19, 0.041, 0.043, 0.041], [-UPPER, 0.036, 0.036, 0.036]] + _dome(-UPPER, 0.036, 0.036, 0.036, false), 14), skin, Vector3.ZERO)
 		var el := _joint(sh, Vector3(0, -UPPER, 0))
-		_mesh(el, _cap(0.05, FORE + 0.04), skin, Vector3(0, -FORE / 2 + 0.01, 0), Vector3.ZERO, Vector3(1, 1, 0.92))
-		if sx < 0: _mesh(el, _cyl(0.05, 0.05, 0.03), _mat("#2b2b2b", 0.4), Vector3(0, -FORE + 0.06, 0))         # a watch
+		_mesh(el, _loft(_dome(0.0, 0.036, 0.036, 0.036, true) + [[0.0, 0.036, 0.036, 0.036], [-0.06, 0.04, 0.04, 0.04], [-0.15, 0.035, 0.034, 0.034], [-0.235, 0.028, 0.023, 0.023], [-FORE - 0.005, 0.026, 0.02, 0.02]], 14), skin, Vector3.ZERO)
+		if sx < 0: _mesh(el, _cyl(0.03, 0.03, 0.022, 14), _mat("#2b2b2b", 0.4), Vector3(0, -FORE + 0.04, 0), Vector3.ZERO, Vector3(1, 1, 0.82))         # a watch
 		var hd := _joint(el, Vector3(0, -FORE, 0))
-		_mesh(hd, _sph(0.052), skin, Vector3(0, -0.01, 0), Vector3.ZERO, Vector3(0.75, 1.05, 1.0))                  # fist
-		_mesh(hd, _cap(0.018, 0.07), skin, Vector3(-0.03 * sx, 0.0, -0.035), Vector3(0.6, 0, 0))                     # thumb
+		# a hand closed round the grip: the knuckles run along the rod
+		_mesh(hd, _loft([[0.03, 0.021, 0.026, 0.026], [0.005, 0.027, 0.043, 0.043], [-0.03, 0.029, 0.046, 0.046], [-0.052, 0.024, 0.04, 0.04], [-0.062, 0.014, 0.028, 0.028]], 14, 2.7), skin, Vector3.ZERO)
+		_mesh(hd, _cap(0.012, 0.06), skin, Vector3(-0.026 * sx, -0.008, -0.03), Vector3(0.9, 0, 0))                     # thumb
 		shoulders.append(sh); elbows.append(el); hands.append(hd)
 	_build_rod()
 
@@ -324,12 +383,23 @@ func animate(dt: float) -> void:
 	else:
 		for s in 2:
 			_to(knees[s], Vector3(-0.12, 0, 0), k); _to(ankles[s], Vector3(-0.3, 0, 0), k)
+	# the hips roll and sway over the standing leg as you walk, and shift your weight slowly when you stand
+	var roll := 0.0
+	var sway := 0.0
+	if not seated:
+		if moving:
+			roll = cos(p) * 0.045 * minf(amt, 1.0); sway = -cos(p) * 0.014 * minf(amt, 1.0)
+		else:
+			roll = sin(breath * 0.23) * 0.022; sway = -sin(breath * 0.23) * 0.012
 	pelvis.position.y = lerpf(pelvis.position.y, pel_y, k)
-	_to(pelvis, Vector3(0, -twist * 0.6, 0), k)
+	pelvis.position.x = lerpf(pelvis.position.x, sway, k)
+	_to(pelvis, Vector3(0, -twist * 0.6, roll), k)
 	# --- the upper body and arms: start from the walk, then the rod work on top ---
-	var sp := Vector3(lean + sin(breath) * 0.008, twist, 0)
-	var ch := Vector3(0, 0, 0)
-	var hd := Vector3(-lean * 0.6, -twist * 0.9, 0)
+	# the spine leans back against the hips so the shoulders stay level, and the chest rises as you breathe
+	var br := sin(breath)
+	var sp := Vector3(lean + br * 0.012, twist, -roll * 0.7)
+	var ch := Vector3(-br * 0.014, 0, -roll * 0.25)
+	var hd := Vector3(-lean * 0.6 + br * 0.006, -twist * 0.9, -roll * 0.05)
 	var l_sh := Vector3(-swing * 0.9, 0, -0.08)
 	var l_el := Vector3(0.25 + maxf(0.0, -swing) * 0.6 + (0.9 if running else 0.0), 0, 0)
 	var r_sh := Vector3(0.12 + swing * 0.25, 0.1, 0.08)
