@@ -10,7 +10,8 @@ extends Node3D
 signal landed(c: Dictionary)
 signal message(text: String)
 
-const SHCOUNT := { 1: 5, 7: 7, 2: 16, 3: 6, 4: 4, 5: 5, 6: 6, 9: 12, 10: 6, 11: 6, 12: 7, 13: 10, 14: 24, 15: 18, 16: 6, 17: 5 }
+const SHCOUNT := { 1: 5, 7: 7, 2: 16, 3: 6, 4: 4, 5: 5, 6: 6, 9: 12, 10: 6, 11: 6, 12: 7, 13: 10, 14: 24, 15: 18, 16: 6, 17: 5,
+	20: 24, 21: 14, 22: 34, 23: 5, 24: 6, 25: 4, 26: 5 }   # 20 to 26 are Ironwater's
 const BAND := [0.22, 0.82]
 const MINR := 1.2
 const MAXR := 5.6        # how far the garage-sale rod casts, in tiles
@@ -120,6 +121,7 @@ func ppos() -> Vector2: return player.tile_pos()
 # ---------- manholes (from the 2D game) ----------
 ## The same test the 2D street art uses to draw a manhole cover.
 static func is_manhole_tile(x: int, y: int) -> bool:
+	if Town.level != 0: return false   # the pry-bar manholes are Port Mullet's
 	if Town.tile[Town.idx(x, y)] != Town.T.ROAD or Town.in_bridge(x, y): return false
 	var h := Town.hash2(x, y)
 	return h > 0.4 and h < 0.406

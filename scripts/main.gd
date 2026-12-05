@@ -76,8 +76,8 @@ func _ready() -> void:
 	_apply_time(0.0)
 	Settings.changed.connect(_apply_quality); _apply_quality()
 	# the title screen, when the game is started for real (the test scenes put main under their own node)
-	if get_parent() == get_tree().root: _show_title()
-	else: _welcome()
+	if get_parent() == get_tree().root and not Game.skip_title: _show_title()
+	else: Game.skip_title = false; _welcome()
 
 ## The pause menu's way out: back to the title screen, or out of the game, saving first.
 func quit_to_title() -> void:
@@ -103,10 +103,109 @@ func _apply_quality() -> void:
 	RenderingServer.directional_shadow_atlas_set_size(2048 if q == 0 else 4096, true)
 
 func _welcome() -> void:
+	if Game.S.get("coach_in", false): _coach_arrival(); return
+	if Town.level == 1 and Game.S.has("x"):
+		hud.say("Welcome back to Ironwater. Day %d, %s in your pocket and %d in the cooler." % [Game.S.day, Game.money(Game.S.cash), Game.S.cooler.size()]); return
 	if Game.S.has("x"):
 		hud.say("Welcome back. Day %d, %s in your pocket and %d in the cooler." % [Game.S.day, Game.money(Game.S.cash), Game.S.cooler.size()])
 	else:
 		hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast. Sell your catch at Lou's Bait & Tackle, southeast of the pond. Esc for the menu, H for the controls.")
+
+# ---------- Ironwater and the coach ----------
+## The coach stop: the bus along Ironwater's river, and the coach to the other town (from the 2D game).
+func _open_coach(i: int) -> void:
+	var lv := Town.level
+	var st := Places.stops()
+	var rows := []
+	for j in st.size():
+		if j == i: continue
+		var jj := j
+		rows.append([st[j][0], st[j][2], "Ride ($2)", func(): _ride_bus(jj), Game.S.cash >= 2])
+	var to := 1 - lv
+	var c: Array = Places.COACH["%d-%d" % [lv, to]]
+	var why := Places.coach_locked(to)
+	var tt := to
+	rows.append([("Coach home to " if to == 0 else "Coach to ") + Town.NAMES[to], Places.coach_desc(to, int(c[1])) if why == "" else why,
+		"Ride (%s)" % Game.money(int(c[0])), func(): _take_coach(tt), why == "" and Game.S.cash >= int(c[0])])
+	hud.shop.show_list(("Calder Line bus · " if lv == 1 else "Interstate coach · ") + st[i][0], "Hop on, hon." if lv == 1 else "Tickets, please. Rods in the rack.",
+		"Two dollars to anywhere on the line, about 25 minutes, and the driver wants to hear all about your fish." if lv == 1 else "The coach north leaves from the bench outside Lou's. It's a long ride, so bring a sandwich.",
+		rows, "Walk instead")
+
+func _ride_bus(i: int) -> void:
+	if Game.S.cash < 2: return
+	hud.shop.close()
+	Game.S.cash -= 2
+	Game.S.min += 25.0
+	Game.S.boat = false
+	player.force_land(Places.stops()[i][1])
+	for w in guards.watchers: w.alert = 0.0
+	Sound.play("bus")
+	hud.say("The bus wheezes to a stop: %s." % Places.stops()[i][0], 5.0); _save()
+
+## The coach to the other town: you get off at its first stop. The map changes, so the game is saved
+## and the scene reloaded in the new town. Your boats ride on the roof rack.
+func _take_coach(to: int) -> void:
+	var c: Array = Places.COACH["%d-%d" % [Town.level, to]]
+	if Game.S.cash < int(c[0]): return
+	hud.shop.close()
+	fishing.cancel()
+	Game.S.cash -= int(c[0])
+	Game.S.min += float(c[1]) * 60.0
+	Game.S.boat = false
+	Game.S.parked = {}
+	Game.S.level = to
+	var p: Vector2 = Places.STOPS[to][0][1]
+	Game.S.x = p.x; Game.S.y = p.y; Game.S.face = PI / 2
+	Game.S.coach_in = true
+	Game.S.trips = int(Game.S.get("trips", 0)) + 1
+	Game.save_game()
+	Game.skip_title = true
+	get_tree().reload_current_scene()
+
+func _coach_arrival() -> void:
+	Game.S.coach_in = false
+	Game.save_game()
+	Sound.play("bus")
+	if Town.level == 0:
+		hud.say("The coach pulls in at Lou's. Port Mullet smells like low tide. It's good to be home.", 6.0); return
+	if Game.S.get("iw_seen", false):
+		hud.say("The coach hisses to a stop at Ironwater Station. You can hear the dam from here.", 6.0); return
+	Game.S.iw_seen = true; Game.save_game()
+	hud.shop.show_page([["h3", "Ironwater · pop. 41,300 · on the Calder River"], ["h2", "\"You can hear the dam from the station.\""],
+		["p", "Six hours north of Port Mullet, the Calder River comes over the Ironwater Dam and roars down the spillway, then runs straight through an old mill town under three street bridges and the high I-90 viaduct."],
+		["sub", "Fish the tailwater pier and the river walks for free. The big flatheads live in the boil right under the gates, but the wing walls are restricted. Walleye wait under the viaduct lights at night. The old mill race, the brewery pond and the ballpark splash pool all have someone watching."],
+		["sub", "Calder River Outfitters on River St buys your fish and sells the same gear as Lou. The Riverview Motor Inn has rooms. Walt fishes the end of the tailwater pier every day and knows everything. Take the coach home from either bus stop."]], "Let's fish")
+
+## The Riverview Motor Inn: $10 to rest until the next good time to fish.
+func _open_motel() -> void:
+	var can: bool = Game.S.cash >= 10
+	var rows := []
+	for r in [["Dawn", "Walleye and sauger bite at first light.", 6.0], ["Noon", "Brewery tour hours: a lanyard gets you to the cooling pond.", 12.0],
+			["Dusk", "The mill foreman and the groundskeeper knock off at 5.", 17.5], ["Night", "Old Rivet and the Viaduct Ghost come out.", 21.0]]:
+		var h: float = r[2]
+		rows.append([r[0], r[1], "Rest until %s ($10)" % _clock(h), func(): _rest(h), can])
+	hud.shop.show_list("Riverview Motor Inn · rooms by the night", ["Checkout's at eleven. Ish.", "No cleaning fish in the room.", "Ice machine's down the hall."].pick_random(),
+		"A room is $10 a stay, cash. The workbench, the trophy wall and Lou are back home in Port Mullet.", rows, "Back outside")
+
+static func _clock(h: float) -> String:
+	var hh := int(h) % 12
+	return "%d:%02d %s" % [12 if hh == 0 else hh, int(fmod(h, 1.0) * 60.0), "AM" if h < 12.0 else "PM"]
+
+func _rest(h: float) -> void:
+	if Game.S.cash < 10: return
+	Game.S.cash -= 10
+	hud.shop.close()
+	var now := Game.hour()
+	Game.S.min += fmod(h - now + 24.0, 24.0) * 60.0
+	for w in guards.watchers: w.alert = 0.0
+	hud.say("You rest until %s. The ice machine never stops." % Game.clock_text(), 6.0); _save()
+
+## Walt, on his bucket at the end of the tailwater pier: a tip a visit, in turn.
+func _talk_walt() -> void:
+	var i := int(Game.S.get("walt", 0))
+	Game.S.walt = i + 1
+	hud.shop.show_page([["h3", "Walt · on the tailwater pier since 1971"], ["h2", "\"Pull up a bucket.\""], ["quote", Places.WALT_TIPS[i % Places.WALT_TIPS.size()]],
+		["sub", "Walt has more where that came from. Come back and ask him again."]], "Thanks, Walt")
 
 ## The title screen: the clock stops, you and the HUD wait, and a camera drifts round Maple Park Pond.
 func _show_title() -> void:
@@ -115,7 +214,7 @@ func _show_title() -> void:
 	hud.visible = false
 	player.process_mode = Node.PROCESS_MODE_DISABLED
 	var pond := Vector2(14.0, 16.0)
-	for sp in MapView.spots(): if sp[0] == 1: pond = sp[1]
+	for sp in MapView.spots(): if sp[0] == (26 if Town.level == 1 else 1): pond = sp[1]
 	title.setup_camera(self, Town3D.w3(pond.x, pond.y))
 	title.closed.connect(_title_closed)
 
@@ -129,6 +228,7 @@ func _title_closed(new_game: bool) -> void:
 	if new_game:
 		fishing.cancel(); catch_c = {}
 		Game.reset(); Game.new_order()
+		if Town.level != 0: Game.save_game(); Game.skip_title = true; get_tree().reload_current_scene(); return
 		Game.S.erase("x")
 		player.force_land(START); player.face = PI / 2; player.yaw = -player.face + PI / 2 + PI
 		player.cam_lock = false
@@ -291,7 +391,7 @@ func _gear_fx(dt: float) -> void:
 			hud.say(["", "The Geiger counter's dose reading is climbing. Lou says that's \"mostly fine\".", "That's a real dose now. Waders halve it, if you have them.", "Your dose is high. Maybe don't eat anything from the outflow."][mini(lvl, 3)], 6.0)
 
 ## At the marina's counter (you walk up to its door, as in the 2D game).
-func at_marina() -> bool: return not player.in_boat() and player.tile_pos().distance_to(Boats.MARINA_DOOR) < 1.5
+func at_marina() -> bool: return Town.level == 0 and not player.in_boat() and player.tile_pos().distance_to(Boats.MARINA_DOOR) < 1.5
 
 ## K: launch or land the boat, or pay to have a far-off one brought over, or say why not.
 func _toggle_boat() -> void:
@@ -414,6 +514,7 @@ func _apply_time(dt: float) -> void:
 	env.fog_height_density = mist * 2.2
 	env.fog_light_color = env.fog_light_color.lerp(Color("#e4ebee"), mist * 0.75 * (1.0 - dk * 0.6))
 	env.tonemap_exposure = lerpf(0.95, 1.3, dk) * (1.0 - grey * 0.22 * (1.0 - dk))
+	if Town.level == 1: town.update_iw(dt, clampf(Game.darkness() / 0.4, 0.0, 1.0))
 	night_t -= dt
 	if night_t <= 0:
 		night_t = 0.5
@@ -447,6 +548,7 @@ func _new_game() -> void:
 	reset_t = 0.0
 	fishing.cancel(); hud.close_card(); catch_c = {}
 	Game.reset()
+	if Town.level != 0: Game.skip_title = true; get_tree().reload_current_scene(); return
 	player.force_land(START); player.face = PI / 2; player.yaw = -player.face + PI / 2 + PI
 	hud.say("A new game. Day 1, $30 and a rod. Maple Park Pond is right in front of you.")
 
@@ -547,6 +649,10 @@ func _process(dt: float) -> void:
 			elif not player.in_boat() and Parts3D.at_bench(player.tile_pos()): hud.shop.open_bench()
 			elif part >= 0: Sound.play("ui_click"); hud.say(Crafting.pick(part), 5.0); parts._refresh()
 			elif at_marina(): hud.shop.open_marina()
+			elif not player.in_boat() and Places.at_outfitter(player.tile_pos()): hud.shop.open_dot()
+			elif not player.in_boat() and Places.at_motel(player.tile_pos()): _open_motel()
+			elif not player.in_boat() and Places.at_walt(player.tile_pos(), player.face): _talk_walt()
+			elif not player.in_boat() and Places.stop_near(player.tile_pos()) >= 0: _open_coach(Places.stop_near(player.tile_pos()))
 			elif f.manhole_near() >= 0: f.start_manhole(f.manhole_near())
 			elif f.near_water(): f.start_cast()
 			else: hud.say("Walk up to the water's edge to cast.")

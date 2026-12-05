@@ -54,6 +54,7 @@ class Boat extends Node3D:
 	func out_of_sight() -> bool: return state == "away"
 
 func setup(boats_node: Boats) -> void:
+	if Town.level != 0: return   # the marina's boats are in Port Mullet
 	for s in SLIPS:
 		var b := Boat.new()
 		b.slip = Vector2(s[0], s[1])

@@ -53,8 +53,9 @@ static func _picture() -> Image:
 static func spots() -> Array:
 	if not _spots.is_empty(): return _spots
 	for id in Game.spots:
+		if Town.spot_town(int(id)) != Town.level: continue
 		var p: Vector2
-		if SPOT_AT.has(int(id)): p = SPOT_AT[int(id)]
+		if Town.level == 0 and SPOT_AT.has(int(id)): p = SPOT_AT[int(id)]
 		else:
 			var sum := Vector2.ZERO
 			var n := 0
@@ -154,13 +155,13 @@ func _draw() -> void:
 		draw_circle(c, isz * 0.35, SPOT_BLUE)
 		if zoom >= 1.6: _text("%s  %d/%d" % [sp[2], pr.x, pr.y], c + Vector2(0, isz + 13), 12, SPOT_BLUE.darkened(0.3))
 	# Lou's, the marina and home
-	for pl in PLACES:
+	for pl in (PLACES if Town.level == 0 else [["Calder River Outfitters", Places.OUTFITTER + Vector2(0, -1.5)], ["Riverview Motor Inn", Places.MOTEL + Vector2(0, -1.5)]]):
 		var c: Vector2 = o + pl[1] * kk
 		draw_rect(Rect2(c - Vector2(isz, isz), Vector2(isz, isz) * 2), SHOP_RED)
 		draw_rect(Rect2(c - Vector2(isz, isz), Vector2(isz, isz) * 2), Color.WHITE, false, 2.0)
 		_text(pl[0], c + Vector2(isz + 4, 5), 13, SHOP_RED.darkened(0.25), false)
 	for b in Town.buildings:
-		if b.get("home", false):
+		if b.get("home", false) and Town.level == 0:
 			var c: Vector2 = o + Vector2(b.x + b.w / 2.0, b.y + b.h / 2.0) * kk
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -isz * 1.3), c + Vector2(isz * 1.2, 0), c + Vector2(isz * 0.8, 0), c + Vector2(isz * 0.8, isz), c + Vector2(-isz * 0.8, isz), c + Vector2(-isz * 0.8, 0), c + Vector2(-isz * 1.2, 0)]), Color("#c4572f"))
 			_text("Home", c + Vector2(isz * 1.4, 5), 13, Color("#c4572f"), false)
@@ -195,7 +196,7 @@ func _draw() -> void:
 	draw_polyline(PackedVector2Array([me + f * isz * 1.5, me - f * isz * 0.8 + r * isz, me - f * isz * 0.3, me - f * isz * 0.8 - r * isz, me + f * isz * 1.5]), Color.WHITE, 1.5)
 	# the title and the keys
 	draw_rect(Rect2(0, 0, size.x, 44), Color("#0f1c24", 0.95))
-	_text("PORT MULLET  ·  %s, day %d" % [Game.clock_text(), int(Game.S.day)], Vector2(20, 30), 20, Color("#ffe3a3"), false)
+	_text(Town.NAMES[Town.level].to_upper() + "  ·  %s, day %d" % [Game.clock_text(), int(Game.S.day)], Vector2(20, 30), 20, Color("#ffe3a3"), false)
 	var help := "Scroll or + / − to zoom · drag or WASD to move · M to close"
 	var hw := font.get_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 	draw_string(font, Vector2(size.x - hw - 20, 29), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#cfd8dc"))

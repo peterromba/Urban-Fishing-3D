@@ -37,6 +37,13 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	log_f = FileAccess.open(out_dir.path_join("log.txt"), FileAccess.WRITE)
 	Game.reset()
+	if "iw" in args:
+		# Ironwater: get off the coach at the station with some money and the basic gear
+		var S := Game.S
+		S.level = 1; S.x = 25.5; S.y = 172.5; S.face = PI / 2; S.coach_in = true
+		S.cash = 300; S.bait_tip = true; S.sneak_lesson = true
+		for id in ["rod1", "bait", "lure", "rod2", "hotdog", "bread", "rubberworm"]: S.gear[id] = 1
+		S.rod = 2; S.cooler_cap = 15
 	M = load("res://scenes/main.tscn").instantiate()
 	add_child(M)
 	F = M.fishing
@@ -517,6 +524,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "fights" in args: await fights()
 	elif "walk" in args: await walk_test()
+	elif "iw" in args: await iw_tour()
 	else: await journey()
 	finish()
 
@@ -886,3 +894,47 @@ func start_from(k: String) -> void:
 	S.min = (int(S.day) - 1) * 1440.0 + 8 * 60.0
 	Game.new_order()
 	L("START FROM %s: act I ch %d, act II ch %d, day %d" % [k, int(S.saga.ch), int(S.act2.ch), int(S.day)])
+
+# ---------- Ironwater ----------
+## Off the coach in Ironwater: fish every spot that's open to the public, sell to Dot, rest at the
+## motel, talk to Walt, and check the coach home.
+func iw_tour() -> void:
+	await popups()
+	L("Ironwater: level %d at %s, %s" % [Town.level, pt(), M.hud.msg.text])
+	for day in 3:
+		for reg in [26, 22, 21, 20, 23, 24, 25]:
+			var got := await fish_spot(reg, 6, [0])
+			L("SPOT %s: %d caught" % [Game.spots[reg].name, got])
+			await popups()
+			if Game.S.cooler.size() >= int(Game.S.cooler_cap) - 1: await iw_sell()
+		await iw_sell()
+		# the motel, then Walt
+		if await walk(Places.MOTEL, "to the motel", [0]):
+			await tap("action"); await fr(5)
+			L("MOTEL: " + page_text().left(300))
+			var bs := buttons()
+			if bs.size() > 1: bs[0].pressed.emit(); await fr(5); L("rested: " + M.hud.msg.text)
+			M.hud.shop.close(); await fr(3)
+		else: ISSUE("couldn't walk to the motel")
+		if await walk(Places.WALT + Vector2(-0.8, 0), "to Walt", [0]):
+			M.player.face = 0.0; await fr(2)
+			await tap("action"); await fr(5)
+			L("WALT: " + page_text().left(300)); await popups()
+		else: ISSUE("couldn't walk to Walt")
+	# the coach home, from the River St stop
+	var stop: Vector2 = Places.STOPS[1][1][1]
+	if await walk(stop, "to the bus stop", [0]):
+		await tap("action"); await fr(5)
+		L("COACH: " + page_text().left(400))
+		M.hud.shop.close()
+	else: ISSUE("couldn't walk to the River St bus stop")
+
+func iw_sell() -> void:
+	if not await walk(Places.OUTFITTER, "to Calder River Outfitters", [0]): ISSUE("couldn't walk to Dot's"); return
+	await tap("action"); await fr(5)
+	if not M.hud.shop.visible or M.hud.shop.where != "dot": ISSUE("F at Dot's door didn't open the shop"); return
+	var before := int(Game.S.cash)
+	await click("Sell everything", false)
+	await fr(5)
+	L("SOLD to Dot for $%d: %s" % [int(Game.S.cash) - before, page_text().left(200)])
+	M.hud.shop.close(); await fr(3)

@@ -8,7 +8,7 @@ extends Node3D
 
 const COUNT := 44
 const ANGLERS := 11
-const FISHED := [1, 2, 9, 13, 14]       # the public water: Maple Park Pond, the canals, the river, the bay
+const FISHED := [1, 2, 9, 13, 14, 20, 21, 22, 26]   # the public water: Maple Park Pond, the canals, the river, the bay; in Ironwater the reservoir, the tailwater, the river and Founders Park
 const NEAR := 46.0                      # tiles: people farther off than this aren't drawn
 const SHIRTS := ["#e2583e", "#2b7ea6", "#f2b134", "#5bb5a9", "#f4efe4", "#7a3b3b", "#9fd3c7", "#c9b6e4", "#3d4a52", "#f3a6a0", "#6d9a4a", "#e98a7b"]
 const PANTS := ["#4a5a6a", "#c9b48a", "#3d5a73", "#6b5a48", "#22313a"]
@@ -78,6 +78,13 @@ func setup() -> void:
 		add_child(w); walkers.append(w)
 		_place(w, false)
 	_place_anglers(rng)
+	if Town.level == 1:
+		# Walt, on his bucket at the end of the tailwater pier, every day
+		var walt := _make_angler(rng, Places.WALT, Vector2(1, 0))
+		walt.walt = true
+		var bucket := CylinderMesh.new(); bucket.top_radius = 0.17; bucket.bottom_radius = 0.14; bucket.height = 0.42
+		Figure._m(walt.root, bucket, Figure.mat(Color("#e8e2d0"), 0.7), Vector3(0.45, 0.21, 0.25))
+		anglers.append(walt)
 
 ## Put someone on a random bit of sidewalk or path: well away from you, unless anywhere is fine.
 func _place(w: Walker, hidden := true) -> void:
@@ -224,7 +231,7 @@ func update(dt: float) -> void:
 			for k in 4: w.dog_legs[k].rotation.x = sin(w.phase * 1.4 + k * PI) * (0.5 if w.moving else 0.0)
 			w.dog_tail.rotation.z = sin(t * 9.0 + w.owl * 10.0) * 0.5
 	for a in anglers:
-		var on := _fishing_now(a, h)
+		var on: bool = _fishing_now(a, h) or a.has("walt")
 		var near: bool = (a.at as Vector2).distance_to(pp) < NEAR
 		# they pack up and turn up while you're away
 		if (a.at as Vector2).distance_to(pp) > 12.0 or not a.has("on"): a.on = on

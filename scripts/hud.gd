@@ -225,9 +225,10 @@ func _process(dt: float) -> void:
 	if g != "": gl.append(g)
 	var tc := Story.tour_chip()
 	if tc != "": gl.append(tc)
-	gl.append(Game.tide_chip())
+	var kt := Game.tide_chip()
+	if kt != "": gl.append(kt)
 	var o = Game.cur_order()
-	if o != null: gl.append("Lou's order: done ✓" if Game.S.order.done else "Lou wants: %s (%d/%d)" % [o.s, mini(Game.order_matches().size(), int(o.count)), int(o.count)])
+	if o != null and Town.level == 0: gl.append("Lou's order: done ✓" if Game.S.order.done else "Lou wants: %s (%d/%d)" % [o.s, mini(Game.order_matches().size(), int(o.count)), int(o.count)])
 	goals.text = "\n".join(gl)
 	goals.visible = not help.visible and not journal.visible
 	meter.queue_redraw()
@@ -301,7 +302,13 @@ func _idle_prompt() -> String:
 	var part := Crafting.near(p) if not pl.in_boat() else -1
 	if part >= 0: return "[F] Pick up the %s" % Crafting.PARTS[Crafting.spots[part][1]].to_lower()
 	if fishing.manhole_near() >= 0: return "[F] Fish the manhole    [B] Bait" if Game.S.gear.has("prybar") else "A manhole. The cover's too heavy: Lou sells a pry bar."
-	if not pl.in_boat() and p.distance_to(Boats.MARINA_DOOR) < 1.5: return "[F] Marina counter"
+	if not pl.in_boat() and Town.level == 0 and p.distance_to(Boats.MARINA_DOOR) < 1.5: return "[F] Marina counter"
+	if not pl.in_boat():
+		if Places.at_outfitter(p): return "[F] Calder River Outfitters: sell your catch, buy gear"
+		if Places.at_motel(p): return "[F] Riverview Motor Inn: rest"
+		if Places.at_walt(p, pl.face): return "[F] Talk to Walt"
+		var st := Places.stop_near(p)
+		if st >= 0: return "[F] %s: the coach" % Places.stops()[st][0] + ("" if Town.level == 0 else " and the bus")
 	var k := ""
 	if pl.in_boat():
 		if pl.beach_spot() != null: k = "    [K] Get out"

@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://yqn2e5q2274u"
+path="res://.godot/imported/muskie_muskie_skin.jpg-d89eaf05dd7b872b86ea062d1c808af9.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "53cbf4ea00bdbe81b6fa0d78bd177af1"
+}
+
+[deps]
+
+source_file="res://models/fish/muskie_muskie_skin.jpg"
+dest_files=["res://.godot/imported/muskie_muskie_skin.jpg-d89eaf05dd7b872b86ea062d1c808af9.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

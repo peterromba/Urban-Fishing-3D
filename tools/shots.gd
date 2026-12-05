@@ -11,6 +11,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0: out = args[0]
 	DirAccess.make_dir_recursive_absolute(out)
+	if "iw" in args: Game.S.level = 1; Game.S.x = 25.5; Game.S.y = 172.5; Game.S.face = PI / 2
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	_run.call_deferred()
@@ -39,6 +40,8 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "iw" in OS.get_cmdline_user_args():
+		await _iw_test(); get_tree().quit(); return
 	if "folk" in OS.get_cmdline_user_args():
 		await _folk_test(); get_tree().quit(); return
 	if "rods" in OS.get_cmdline_user_args():
@@ -839,3 +842,27 @@ func _lures_test() -> void:
 	main.hud.shop.close()
 	main._toggle_map(); main.hud.map.zoom = 4.0; main.hud.map.center = Vector2(14, 12); await _wait(5); await _shot("lu-9-map")
 	main._toggle_map()
+
+## Ironwater: the town from a few places, the coach, Dot's counter, the motel and Walt.
+func _iw_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	print("level ", Town.level, " spots ", MapView.spots().map(func(s): return s[0]))
+	main.hud.shop.close()
+	var views := [["iw-1-station", Vector2(25.5, 172.5), -PI / 2, 0.0, -0.35, 12.0], ["iw-2-outfitter", Places.OUTFITTER + Vector2(0, 1.5), -PI / 2, 0.0, -0.3, 8.0],
+		["iw-3-dam", Vector2(56.0, 52.0), -PI / 2, 0.0, -0.3, 22.0], ["iw-4-viaduct", Vector2(40.5, 98.5), -PI / 2, 0.0, -0.15, 14.0],
+		["iw-5-walt", Places.WALT + Vector2(-1.6, 1.0), -0.3, 0.0, -0.25, 5.0], ["iw-6-motel", Places.MOTEL + Vector2(0, 1.5), -PI / 2, 0.0, -0.3, 8.0],
+		["iw-7-viaduct-river", Vector2(56.0, 106.0), -PI / 2, 0.0, -0.1, 20.0]]
+	for v in views:
+		_view(v[1], v[2], v[3], v[4], v[5]); await _wait(40); await _shot(v[0])
+	S.min = 22 * 60.0; _view(Vector2(40.5, 98.5), -PI / 2, 0.0, -0.15, 14.0); await _wait(60); await _shot("iw-8-viaduct-night")
+	S.min = 10 * 60.0
+	_view(Places.STOPS[1][1][1] + Vector2(0, 1.5), -PI / 2, 0.4, -0.2, 5.0); await _wait(30); await _shot("iw-16-stop")
+	main.player.set_tile_pos(Places.STOPS[1][1][1]); await _wait(5)
+	main._open_coach(1); await _shot("iw-9-coach")
+	main.hud.shop.close(); main.hud.shop.open_dot(); await _shot("iw-10-dot")
+	main.hud.shop.tab = "gear"; main.hud.shop._rebuild(); await _shot("iw-11-dot-gear")
+	main.hud.shop.close(); main._open_motel(); await _shot("iw-12-motel")
+	main.hud.shop.close(); main._talk_walt(); await _shot("iw-13-walt")
+	main.hud.shop.close(); S.coach_in = true; S.iw_seen = false; main._welcome(); await _shot("iw-14-arrival")
+	main.hud.shop.close(); main.hud.map.open(); await _wait(10); await _shot("iw-15-map")

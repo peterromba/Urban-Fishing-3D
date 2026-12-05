@@ -42,7 +42,7 @@ static func has_boat() -> bool: return Game.S.gear.has("kayak") or Game.S.gear.h
 func build() -> void:
 	parked_k = Boats.kayak(); add_child(parked_k)
 	parked_s = Boats.skiff(); add_child(parked_s)
-	_markers()
+	if Town.level == 0: _markers()
 	update()
 
 ## Shows the boats you've left where you left them. One you haven't left anywhere goes with you.

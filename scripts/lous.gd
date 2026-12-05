@@ -30,6 +30,7 @@ var fame_t := 0.0
 
 func build(town_3d: Town3D) -> void:
 	town = town_3d
+	if Town.level != 0: return   # Lou's is in Port Mullet
 	o = Town3D.w3(RECT.position.x, RECT.position.y)
 	sz = Vector3(RECT.size.x * TS, 0, RECT.size.y * TS)
 	body = StaticBody3D.new(); add_child(body)
@@ -42,6 +43,7 @@ func build(town_3d: Town3D) -> void:
 
 ## Inside Lou's (in tile units), for the camera and the prompts.
 func inside(p: Vector2) -> bool:
+	if Town.level != 0: return false
 	return Rect2(Vector2(RECT.position) + Vector2(0.1, 0.1), Vector2(RECT.size) - Vector2(0.2, 0.2)).has_point(p)
 
 ## Where you stand to talk to Lou: in front of the counter, in tile units.
@@ -331,6 +333,7 @@ func _fame() -> void:
 
 ## Lou watches you when you come in, and bobs a little.
 func update(dt: float, you: Vector3) -> void:
+	if lou == null: return
 	t += dt
 	fame_t -= dt
 	if fame_t <= 0.0: fame_t = 1.0; _fame()
