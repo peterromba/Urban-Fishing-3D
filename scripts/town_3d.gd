@@ -7,6 +7,7 @@ extends Node3D
 const T := Town.T
 const WL := -0.85            # the water's surface, low enough to paddle under the bridges
 const DECK_THICK := 0.2
+const FLOOD_Y := 0.2         # how deep the king tide gets over Low Street (the curbs are 0.07)
 const TS := Game.TS
 
 ## Tile colors, close to the 2D game's palette.
@@ -24,6 +25,8 @@ var porches: Array[AABB] = []   # porch roofs, so the camera can't slip under th
 var lamp_mat: StandardMaterial3D
 var bld_mat: ShaderMaterial
 var water_mat: ShaderMaterial
+var ground_mats: Array[ShaderMaterial] = []   # the streets and the docks, which get wet in the rain
+var flood: MeshInstance3D       # the king tide over Low Street; main.gd raises it with Game.flood_level()
 
 func build() -> void:
 	Town.build()
@@ -112,6 +115,7 @@ func _ground() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://scripts/ground.gdshader")
 	_mesh_node(st, mat, false)
+	ground_mats.append(mat)
 	_lane_lines()
 	# bridge decks and docks: a slab over the water
 	var ds := SurfaceTool.new(); ds.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -132,6 +136,7 @@ func _ground() -> void:
 				_box(ds, AABB(p + Vector3(0, -3, 0), Vector3(0.22, 3.3, 0.22)), Color("#6b5038"), Vector2(8, 0))
 	var dmat := ShaderMaterial.new(); dmat.shader = load("res://scripts/ground.gdshader")
 	_mesh_node(ds, dmat)
+	ground_mats.append(dmat)
 
 ## A vertical face on tile (x, y)'s edge toward d, from height top down to bot.
 func _side(st: SurfaceTool, x: int, y: int, d: Vector2i, top: float, bot: float, c: Color, k := 8) -> void:
@@ -243,6 +248,16 @@ func _water() -> void:
 	water_mat.shader = load("res://scripts/water.gdshader")
 	var mi := _mesh_node(st, water_mat, false)
 	mi.name = "Water"
+	# the king tide: bay water a few inches deep over the floodable tiles, the same shader, kept shallow
+	var fs := SurfaceTool.new(); fs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for y in Town.MH:
+		for x in Town.MW:
+			if not Town.floodable[Town.idx(x, y)]: continue
+			var q := [w3(x, y), w3(x + 1, y), w3(x + 1, y + 1), w3(x, y + 1)]
+			fs.set_normal(Vector3.UP); fs.set_color(Color(0.3, 0, 0))
+			for k in [0, 1, 2, 0, 2, 3]: fs.add_vertex(q[k])
+	flood = _mesh_node(fs, water_mat, false)
+	flood.name = "Flood"; flood.visible = false
 
 # ---------- buildings ----------
 func _buildings() -> void:

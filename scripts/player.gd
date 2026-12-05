@@ -124,6 +124,8 @@ func _physics_process(dt: float) -> void:
 	if not locked and input.length() > 0.05:
 		var dir := cam_right() * input.x + cam_fwd() * -input.y
 		v = dir.normalized() * minf(1.0, input.length()) * (RUN if Input.is_action_pressed("run") else WALK)
+		if Game.flooded() and Town.inb(floori(tile_pos().x), floori(tile_pos().y)) and Town.floodable[Town.idx(floori(tile_pos().x), floori(tile_pos().y))]:
+			v *= 0.6   # wading down Low Street on the king tide
 		face = lerp_angle(face, dir.angle(), minf(1.0, dt * 12.0))
 	velocity.x = v.x; velocity.z = v.y
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 20.0 * dt

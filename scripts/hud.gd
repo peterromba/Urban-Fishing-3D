@@ -205,7 +205,7 @@ func _process(dt: float) -> void:
 				if r and fishing.is_water(q) and q.distance_to(p) < best: best = q.distance_to(p); spot_name = Game.spots.get(r, { "name": "" }).name
 	if lous and lous.inside(fishing.ppos()): spot_name = "Lou's Bait & Tackle"
 	if Drain.inside(fishing.ppos()): spot_name = "Storm Drain"
-	top.text = "%s · Day %d\nBait: %s\nCash: %s · Cooler: %d/%d · Rep %d (%s)%s" % [Game.clock_text(), Game.S.day, Game.bait_name(), Game.money(Game.S.cash), Game.S.cooler.size(), Game.S.cooler_cap, int(Game.S.rep), Game.rep_title(), ("\n" + spot_name) if spot_name != "" else ""]
+	top.text = "%s · Day %d · %s\nBait: %s\nCash: %s · Cooler: %d/%d · Rep %d (%s)%s" % [Game.clock_text(), Game.S.day, Weather.label(), Game.bait_name(), Game.money(Game.S.cash), Game.S.cooler.size(), Game.S.cooler_cap, int(Game.S.rep), Game.rep_title(), ("\n" + spot_name) if spot_name != "" else ""]
 	var s := fishing.state
 	match s:
 		"idle": prompt.text = _idle_prompt()
@@ -221,6 +221,7 @@ func _process(dt: float) -> void:
 	if g != "": gl.append(g)
 	var tc := Story.tour_chip()
 	if tc != "": gl.append(tc)
+	gl.append(Game.tide_chip())
 	var o = Game.cur_order()
 	if o != null: gl.append("Lou's order: done ✓" if Game.S.order.done else "Lou wants: %s (%d/%d)" % [o.s, mini(Game.order_matches().size(), int(o.count)), int(o.count)])
 	goals.text = "\n".join(gl)

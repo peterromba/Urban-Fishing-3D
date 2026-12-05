@@ -71,7 +71,8 @@ func active(w: Dictionary) -> bool:
 	return (h >= a and h < b) if a < b else (h >= a or h < b)
 
 func is_night() -> bool: return Game.darkness() > 0.3
-func radius(w: Dictionary) -> float: return float(w.rNight) if is_night() and w.has("rNight") else float(w.r)
+## How far a guard can see: further with a floodlight at night, less through the rain.
+func radius(w: Dictionary) -> float: return (float(w.rNight) if is_night() and w.has("rNight") else float(w.r)) * (1.0 - 0.3 * Game.wx.rain)
 
 func in_hiding() -> bool:
 	var p := player.tile_pos()

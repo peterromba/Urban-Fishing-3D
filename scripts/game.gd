@@ -20,6 +20,8 @@ var S := fresh()
 ## The test scenes (tools/shots.tscn) start fresh and save to their own file, so they never touch yours.
 var testing := "res://tools/shots.tscn" in OS.get_cmdline_args()
 var save_t := 0.0
+## The weather right now (weather.gd): { k: sunny / cloudy / rain / storm, rain 0..1, cloud 0..1, storm }.
+var wx := { "k": "sunny", "rain": 0.0, "cloud": 0.1, "storm": false }
 
 static func fresh() -> Dictionary:
 	return {
@@ -103,6 +105,7 @@ func _process(dt: float) -> void:
 		S.day += 1
 		_day_news()
 		new_day.emit()
+	wx = Weather.compute(int(S.day), hour())
 
 # ---------- the Port Mullet Gazette (from the 2D game) ----------
 ## Adds a headline to the Gazette (the journal's second page) and pops it up.
@@ -111,10 +114,29 @@ func add_news(text: String) -> void:
 	if S.news.size() > 30: S.news.resize(30)
 	news.emit(text, "PORT MULLET GAZETTE · DAY %d" % int(S.day))
 
-## The morning paper: the Slam, today or tomorrow. (The 2D game's weather and king tide aren't built yet.)
+## The morning paper: the king tide, the forecast and the Slam, today or tomorrow.
 func _day_news() -> void:
+	if tide_day(): add_news("King Tide Expected on Low Street Today, 10 AM to 2 PM")
+	var f := Weather.forecast_news(int(S.day))
+	if f != "": add_news(f)
 	if Story.tour_day(int(S.day)): add_news("Mullet Bay Slam Today at the Marina: %s. Sign-Ups Close at Noon" % Story.TFMT[Story.tour_fmt(int(S.day))][0])
 	elif Story.tour_day(int(S.day) + 1): add_news("Mullet Bay Slam Tomorrow; TV Angler Trent Marlowe 'Already Practicing His Speech'")
+
+# ---------- the king tide floods Low Street every fourth day, 10 AM to 2 PM (as in the 2D game) ----------
+func tide_day() -> bool: return int(S.day) % 4 == 3
+func flood_level() -> float:
+	if not tide_day(): return 0.0
+	var h := hour()
+	if h < 9.5 or h > 14.5: return 0.0
+	if h < 10: return (h - 9.5) * 2
+	if h > 14: return (14.5 - h) * 2
+	return 1.0
+func flooded() -> bool: return flood_level() > 0.5
+## The goals list's line about the tide.
+func tide_chip() -> String:
+	if tide_day(): return "King tide! Low Street is flooded" if flooded() else "King tide today, 10 AM to 2 PM" if hour() < 10 else "King tide is over for today"
+	var d := 3 - int(S.day) % 4
+	return "Next king tide: " + ("in %d days" % (4 + d) if d <= 0 else "tomorrow" if d == 1 else "in %d days" % d)
 
 # ---------- the clock (as in the 2D game) ----------
 func hour() -> float: return fmod(S.min / 60.0, 24.0)
