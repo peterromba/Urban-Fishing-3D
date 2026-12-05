@@ -100,7 +100,10 @@ func reset() -> void:
 func _load_json(path: String) -> Variant:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
+var hold_clock := false   # the title screen stops the clock while it's up
+
 func _process(dt: float) -> void:
+	if hold_clock: return
 	S.min += dt * MINUTES_PER_SECOND
 	if S.min >= 1440.0 * S.day:
 		S.day += 1

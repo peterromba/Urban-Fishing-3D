@@ -39,6 +39,8 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "title" in OS.get_cmdline_user_args():
+		await _title_test(); get_tree().quit(); return
 	if "edge" in OS.get_cmdline_user_args():
 		await _edge_test(); get_tree().quit(); return
 	if "windup" in OS.get_cmdline_user_args():
@@ -611,3 +613,18 @@ func _edge_test() -> void:
 			["edge-3-east-canal", Vector2(109.5, 48.5), 0.3, -0.18], ["edge-4-south-sea", Vector2(3.5, 158.5), PI * 0.8, -0.1],
 			["edge-5-high", Vector2(4.5, 40.0), PI * 0.85, -0.6]]:
 		_view(v[1], v[2], 0.0, v[3], 9.0); await _wait(25); await _shot(v[0])
+
+
+## The title screen: up, with the controls card, the start-over question, then Continue into the game.
+func _title_test() -> void:
+	Game.S.x = 10.0; Game.S.y = 11.2; Game.S.face = PI / 2
+	main.hud.help.visible = false
+	main._show_title()
+	var m0: float = Game.S.min
+	await _wait(60); await _shot("title-1")
+	print("clock held: ", is_equal_approx(Game.S.min, m0), " version ", TitleScreen.version())
+	main.title._toggle_help(); await _wait(5); await _shot("title-2-controls")
+	main.title._toggle_help(); main.title._ask_new(); await _wait(5); await _shot("title-3-start-over")
+	main.title._go(false); await _wait(90)
+	print("title gone: ", main.title == null, " hud ", main.hud.visible, " clock moving: ", Game.S.min > m0)
+	await _shot("title-4-in-game")
