@@ -229,7 +229,7 @@ func _lou() -> void:
 	lou.position = Vector3(o.x + sz.x / 2 - 1.0, 0.065, o.z + 2.55)
 	# an older, stouter man: white hair and a full white beard, a khaki shirt under the green apron, the blue cap
 	var body := Figure.person({ "shirt": Color("#d8c9a6"), "pants": Color("#4a4f57"), "shoes": Color("#5a4632"), "hat": Color("#2b7ea6"),
-		"hair": Color("#e9e6de"), "brow": Color("#cfcbc2"), "beard": Color("#f2f0ea"), "apron": Color("#3f7d3a"), "girth": 1.16, "skin": Color("#d9a07a") })
+		"hair": Color("#e9e6de"), "brow": Color("#cfcbc2"), "beard": Color("#f2f0ea"), "apron": Color("#3f7d3a"), "girth": 1.5, "skin": Color("#d9a07a") })
 	body.rotation.y = PI; lou.add_child(body)      # the figure faces -Z; Lou faces the door
 	lou_head = body.get_meta("head")
 	lou_head_y = lou_head.position.y
