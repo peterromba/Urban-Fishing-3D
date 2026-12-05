@@ -67,7 +67,8 @@ func _ready() -> void:
 	arm.margin = 0.3
 	add_child(arm)
 	arm.add_excluded_object(get_rid())
-	cam = Camera3D.new(); cam.fov = 60.0; cam.far = 600.0
+	cam = Camera3D.new(); cam.fov = float(Settings.v.fov); cam.far = 600.0
+	Settings.changed.connect(_on_settings)
 	arm.add_child(cam)
 	cam.current = true
 	yaw = -face + PI / 2 + PI   # start behind you
@@ -100,10 +101,12 @@ func cam_fwd() -> Vector2:
 	var f := -cam.global_transform.basis.z
 	return Vector2(f.x, f.z).normalized()
 
+func _on_settings() -> void: cam.fov = float(Settings.v.fov)
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= e.relative.x * 0.004
-		pitch = clampf(pitch - e.relative.y * 0.003, -1.25, 0.15)
+		yaw -= e.relative.x * 0.004 * Settings.mouse_k()
+		pitch = clampf(pitch - e.relative.y * 0.003 * Settings.mouse_k() * Settings.invert_k(), -1.25, 0.15)
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP: dist = maxf(3.0, dist - 0.8)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: dist = minf(22.0, dist + 0.8)
@@ -125,7 +128,7 @@ func _physics_process(dt: float) -> void:
 	# the right stick turns the camera
 	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if rs.length() > 0.2:
-		yaw -= rs.x * dt * 2.6; pitch = clampf(pitch - rs.y * dt * 1.8, -1.25, 0.15)
+		yaw -= rs.x * dt * 2.6 * Settings.pad_k(); pitch = clampf(pitch - rs.y * dt * 1.8 * Settings.pad_k() * Settings.invert_k(), -1.25, 0.15)
 	_follow_cam(dt)
 	_apply_cam()
 	_sync_boat()

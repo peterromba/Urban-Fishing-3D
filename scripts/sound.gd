@@ -11,12 +11,16 @@ var motor: AudioStreamPlayer   # the skiff's outboard, louder and higher the fas
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# effects and ambience on their own buses, so Settings can set their volumes apart
+	for b in ["SFX", "Ambience"]:
+		if AudioServer.get_bus_index(b) < 0:
+			AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	for i in 16:
-		var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
+		var p := AudioStreamPlayer.new(); p.bus = &"SFX"; add_child(p); pool.append(p)
 	for k in ["day", "night", "gulls", "rain"]:
-		var p := AudioStreamPlayer.new(); p.volume_db = -80; p.stream = _stream("amb_" + k, true); add_child(p); p.play(); amb[k] = p
-	reel = AudioStreamPlayer.new(); reel.stream = _stream("amb_reel", true); reel.volume_db = -6; add_child(reel)
-	motor = AudioStreamPlayer.new(); motor.stream = _stream("amb_motor", true); motor.volume_db = -80; add_child(motor)
+		var p := AudioStreamPlayer.new(); p.bus = &"Ambience"; p.volume_db = -80; p.stream = _stream("amb_" + k, true); add_child(p); p.play(); amb[k] = p
+	reel = AudioStreamPlayer.new(); reel.bus = &"SFX"; reel.stream = _stream("amb_reel", true); reel.volume_db = -6; add_child(reel)
+	motor = AudioStreamPlayer.new(); motor.bus = &"SFX"; motor.stream = _stream("amb_motor", true); motor.volume_db = -80; add_child(motor)
 
 ## The outboard: 0 is off, a little above 0 is idling, 1 is flat out.
 func set_motor(level: float) -> void:

@@ -5,16 +5,20 @@ config_version=5
 
 config/name="Urban Fishing 3D"
 config/description="A 3D prototype of Urban Fishing: walk around Port Mullet and fish."
-config/version="0.16.0"
+config/version="0.17.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
 config/icon="res://icon.png"
 config/windows_native_icon="res://icon.ico"
+boot_splash/bg_color=Color(0.051, 0.102, 0.2, 1)
+boot_splash/image="res://splash.png"
+boot_splash/fullsize=false
 
 [autoload]
 
 Game="*res://scripts/game.gd"
 Sound="*res://scripts/sound.gd"
+Settings="*res://scripts/settings.gd"
 
 [display]
 

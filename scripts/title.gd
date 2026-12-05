@@ -17,7 +17,8 @@ var centre := Vector3.ZERO
 var ang := 0.0
 var box: VBoxContainer
 var confirm: VBoxContainer
-var help_panel: PanelContainer
+var menu: GameMenu        # Settings and Controls open on top of the title
+var first: Button
 var font_logo: Font
 var font_bold: Font
 
@@ -49,14 +50,14 @@ func _ready() -> void:
 	logo.add_theme_constant_override("shadow_offset_x", 5); logo.add_theme_constant_override("shadow_offset_y", 6)
 	_text(box, "Every pond in town has fish in it.\nHalf of them say NO FISHING.", 19, Color(PAPER, 0.85))
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 8); box.add_child(gap)
-	var first: Button
 	if Game.S.get("x") != null:
 		first = _button(box, "Continue", true, func(): _go(false))
 		_text(box, "Day %d · %s · %s · %d in the cooler" % [int(Game.S.day), Game.clock_text(), Game.money(Game.S.cash), Game.S.cooler.size()], 13, Color(PAPER, 0.7))
 		_button(box, "New game", false, _ask_new)
 	else:
 		first = _button(box, "New game", true, func(): _go(true))
-	_button(box, "Controls", false, _toggle_help)
+	_button(box, "Settings", false, func(): menu.open("settings", true))
+	_button(box, "Controls", false, func(): menu.open("controls", true))
 	_button(box, "Quit", false, func(): get_tree().quit())
 	# starting over over a saved game asks first
 	confirm = VBoxContainer.new(); confirm.visible = false; confirm.add_theme_constant_override("separation", 10)
@@ -65,17 +66,8 @@ func _ready() -> void:
 	root.add_child(confirm)
 	_text(confirm, "Start over?", 40, PAPER, font_logo)
 	_text(confirm, "Your money, gear, cooler, journal and story go back to the start.", 18, Color(PAPER, 0.85))
-	_button(confirm, "Keep my game", true, func(): confirm.visible = false; box.visible = true; (box.get_child(4) as Button).grab_focus())
+	_button(confirm, "Keep my game", true, func(): confirm.visible = false; box.visible = true; first.grab_focus())
 	_button(confirm, "Start over", false, func(): _go(true))
-	# the controls, on a card to the right
-	help_panel = PanelContainer.new(); help_panel.visible = false
-	var sb := StyleBoxFlat.new(); sb.bg_color = Color(DEEP, 0.9); sb.set_corner_radius_all(10); sb.set_content_margin_all(18)
-	help_panel.add_theme_stylebox_override("panel", sb)
-	help_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	help_panel.offset_left = -560; help_panel.offset_right = -40; help_panel.offset_top = -100; help_panel.offset_bottom = 250
-	root.add_child(help_panel)
-	var hl := _text(help_panel, CONTROLS, 15, PAPER)
-	hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# the version, bottom left, and the fonts' credit
 	var foot := Label.new()
 	foot.text = "v%s  ·  Fonts: Lilita One and Atkinson Hyperlegible (SIL OFL)" % version()
@@ -94,9 +86,9 @@ func _ready() -> void:
 	tw.tween_property(box, "modulate:a", 1.0, 0.6).set_delay(0.2)
 	tw.tween_property(box, "position:x", box.position.x + 30, 0.6).set_delay(0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	first.grab_focus.call_deferred()
+	if menu: menu.closed.connect(_menu_closed)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-const CONTROLS := "Controls\n\nWASD or left stick: walk (Shift to run) · Mouse or right stick: look\nF / Space / A: cast, then again at the right power; hold to reel\nA / D: twitch the lure, pull against a fish · Backspace: reel in\nB: switch bait · K: launch or land your boat\nF at Lou's counter: sell, buy gear, Lou's orders and the story\nJ: journal, the Gazette and the Wall of Fame · M: map\nC: camera lock · H: help · F11: full screen\n\nThe game saves by itself."
 
 ## The camera that drifts round the pond while the title is up.
 func setup_camera(parent: Node3D, at: Vector3) -> void:
@@ -139,12 +131,12 @@ func _button(parent: Control, s: String, hot: bool, cb: Callable) -> Button:
 	parent.add_child(b)
 	return b
 
-func _ask_new() -> void:
-	box.visible = false; help_panel.visible = false; confirm.visible = true
-	(confirm.get_child(2) as Button).grab_focus()
+func _menu_closed() -> void:
+	if box and box.visible and first: first.grab_focus()
 
-func _toggle_help() -> void:
-	help_panel.visible = not help_panel.visible
+func _ask_new() -> void:
+	box.visible = false; confirm.visible = true
+	(confirm.get_child(2) as Button).grab_focus()
 
 func _go(new_game: bool) -> void:
 	for b in [box, confirm]: for c in b.get_children(): if c is Button: c.disabled = true
