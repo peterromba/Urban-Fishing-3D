@@ -214,7 +214,7 @@ func _process(dt: float) -> void:
 	match s:
 		"idle": prompt.text = _idle_prompt()
 		"power": prompt.text = "[F] Cast when the ring is green    [WASD] Move the marker    [Backspace] Stop"
-		"wait", "tap", "nibble", "fake": prompt.text = "Watch the bobber…    [Hold F] Reel    [A][D] Twitch    [Backspace] Reel in"
+		"wait", "tap", "nibble", "fake": prompt.text = "Watch the %s…    [Hold F] Reel    [A][D] %s    [Backspace] Reel in" % ["lure" if Crafting.is_lure(Game.S.bait) else "bobber", {"popper": "Pop it", "jig": "Hop it", "spoon": "Twitch it"}.get(Game.S.bait, "Twitch")]
 		"bite": prompt.text = "STRIKE! [F]"
 		"reel": prompt.text = "[Hold F] Reel, keep the needle in the green    [A][D] Steer the fish back to the middle"
 		"lift": prompt.text = "LIFT IT OUT! [F]"
@@ -297,6 +297,9 @@ func _idle_prompt() -> String:
 	var pl: Player = fishing.player
 	var p := fishing.ppos()
 	if lous and lous.at_counter(p): return "[F] Talk to Lou"
+	if not pl.in_boat() and Parts3D.at_bench(p): return "[F] Workbench: make lures"
+	var part := Crafting.near(p) if not pl.in_boat() else -1
+	if part >= 0: return "[F] Pick up the %s" % Crafting.PARTS[Crafting.spots[part][1]].to_lower()
 	if fishing.manhole_near() >= 0: return "[F] Fish the manhole    [B] Bait" if Game.S.gear.has("prybar") else "A manhole. The cover's too heavy: Lou sells a pry bar."
 	if not pl.in_boat() and p.distance_to(Boats.MARINA_DOOR) < 1.5: return "[F] Marina counter"
 	var k := ""

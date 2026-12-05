@@ -183,12 +183,12 @@ func rep_title() -> String:
 		if int(S.rep) >= p[0]: t = p[1]
 	return t
 
-## The baits you own: worms, plus whatever you've bought at Lou's (no home-made lures in the prototype).
-## B cycles through them. Baits never run out, as in the 2D game.
-func bait_list() -> Array: return baits.filter(func(b): return not b.get("craft", false) and (not b.has("gear") or S.gear.has(b.gear)))
+## The baits you own: worms, whatever you've bought at Lou's, and the home-made lures you have casts
+## left on. B cycles through them. Shop baits never run out, as in the 2D game; lures wear out (Crafting).
+func bait_list() -> Array: return baits.filter(func(b): return Crafting.left(b.id) > 0 if b.get("craft", false) else not b.has("gear") or S.gear.has(b.gear))
 func bait_name() -> String:
 	for b in baits:
-		if b.id == S.bait: return b.n
+		if b.id == S.bait: return b.n + (" (%d)" % Crafting.left(b.id) if b.get("craft", false) else "")
 	return "Worms"
 func next_bait() -> void:
 	var l := bait_list()
@@ -199,6 +199,7 @@ func next_bait() -> void:
 
 func bait_mul(f: Dictionary) -> float:
 	if f.get("junk", false): return 1.0
+	if Crafting.is_lure(S.bait): return Crafting.mul(f)
 	var l: Variant = baitpref.get(f.n)
 	if l == null: return 1.0
 	if S.bait in l: return 2.3

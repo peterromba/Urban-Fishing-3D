@@ -4,6 +4,7 @@ extends PanelContainer
 ## Today's order, Gear (rods, baits, a bigger cooler and disguises) and Lou's note (the story's coffee can).
 ## The first time in, Lou tells you which bait catches what, and story chapters open here too.
 ## The marina's counter (open_marina) uses the same panel: the skiff, squid, the big-game rod and the marine cooler.
+## The workbench at home (open_bench) uses it too: the parts you have and the lures they make.
 ## It also shows plain pages (getting busted, Lou's sneaking lesson, the park closing).
 ## Works with the mouse, or the arrows / stick and Enter / A.
 
@@ -20,6 +21,7 @@ var page_btn := ""
 var page_then := Callable()    # what the page's button does; closes it if empty
 var hello := ""
 var last_sale := 0
+var strip_msg := ""            # what you got from the last bit of junk you stripped
 var list: VBoxContainer
 var body: VBoxContainer
 
@@ -55,6 +57,14 @@ func open_marina() -> void:
 	Sound.play("bell", -8.0)
 	_rebuild()
 
+## The workbench in the side yard at home: make lures from the parts you've found.
+func open_bench() -> void:
+	where = "bench"; tab = "bench"
+	visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Sound.play("ui_click", -6.0)
+	_rebuild()
+
 ## A page of text with one button, over the game. then runs when you press it (it closes the page if empty).
 func show_page(parts: Array, btn: String, then := Callable()) -> void:
 	page_parts = parts; page_btn = btn; page_then = then; tab = "page"
@@ -65,7 +75,7 @@ func show_page(parts: Array, btn: String, then := Callable()) -> void:
 func close() -> void:
 	visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if tab in ["tip", "page", "boats", "slam"]: tab = "sell"
+	if tab in ["tip", "page", "boats", "slam", "bench"]: tab = "sell"
 	where = "lou"
 	closed.emit()
 
@@ -114,6 +124,7 @@ func _rebuild() -> void:
 		_focus.call_deferred(first)
 		return
 	if where == "marina": _draw_marina(); return
+	if where == "bench": _draw_bench(); return
 	_label("LOU'S BAIT & TACKLE · SINCE 1977", 15, Color("#e2583e"))
 	if tab == "tip":
 		# the first time in: Lou's bait lesson
@@ -137,6 +148,7 @@ func _rebuild() -> void:
 	body.add_child(scroll)
 	list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 6); scroll.add_child(list)
 	if tab == "sell":
+		if strip_msg != "": _label(strip_msg + " Make lures from parts at the workbench beside your house.", 16, Color("#2f7d4a"), list); strip_msg = ""
 		if S.cooler.is_empty():
 			_label(("Sold for %s. " % Game.money(last_sale) if last_sale else "") + "Your cooler is empty. Lou buys anything with fins, and some things without.", 18, Color("#1d3b4f"), list)
 		else:
@@ -144,7 +156,11 @@ func _rebuild() -> void:
 			for c in S.cooler: total += int(c.value)
 			for c in S.cooler:
 				var cc: Dictionary = c
-				var b := _row(c.n + (" ★" if c.legend else ""), "%s lb · %s" % [Hud._lb(c.w), Game.spots.get(int(c.spot), { "name": "?" }).name], "Sell for " + Game.money(c.value), func(): _sell_one(cc), true)
+				var b := _row(c.n + (" ★" if c.legend else ""), "%s lb · %s" % [Hud._lb(c.w), Game.spots.get(int(c.spot), { "name": "?" }).name] + (" · or strip it for %s" % Crafting.PARTS[Crafting.salvage_part(c.n)].to_lower() if c.junk else ""), "Sell for " + Game.money(c.value), func(): _sell_one(cc), true)
+				if c.junk:
+					# junk can be taken apart for lure parts instead of sold
+					var sb := _button("Strip for parts", func(): strip_msg = Crafting.salvage(cc); Sound.play("ui_click"); _rebuild(), true, false, b.get_parent())
+					sb.custom_minimum_size = Vector2(130, 0); sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				if first == null: first = b
 			var all := _button("Sell everything for " + Game.money(total), _sell_all, true, true, list)
 			if first == null: first = all
@@ -204,6 +220,37 @@ func _rebuild() -> void:
 	if first == null: first = tsell if tab != "sell" else tgear
 	_focus.call_deferred(first)
 	last_sale = 0
+
+## The workbench: every lure, what it takes and how many casts you have left on it, and your parts.
+func _draw_bench() -> void:
+	var S := Game.S
+	var first: Button = null
+	_label("YOUR WORKBENCH", 15, Color("#e2583e"))
+	_label("Home-made lures", 28)
+	var scroll := ScrollContainer.new(); scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 8); scroll.add_child(list)
+	if hello.begins_with("You made"): _label(hello, 17, Color("#2f7d4a"), list); hello = ""
+	for l in Crafting.LURES:
+		var lid: String = l.id
+		var need := []
+		for p in l.needs: need.append("%s %d/%d" % [Crafting.PARTS[p].to_lower(), mini(Crafting.count(p), int(l.needs[p])), int(l.needs[p])])
+		var lft := Crafting.left(lid)
+		var on := String(S.bait) == lid
+		var name: String = l.n + ("  ·  %d catches left%s" % [lft, ", on your line" if on else ""] if lft > 0 else "")
+		var ln: String = l.n
+		var b := _row(name, "%s\nNeeds %s. Lasts %d catches." % [l.ds, ", ".join(need), int(l.uses)], "Make one" if Crafting.can_make(l) else "Need parts",
+			func(): Crafting.make(lid); Sound.play("ui_click"); hello = "You made a %s. It's on your line now." % ln.to_lower(); _rebuild(), Crafting.can_make(l))
+		if first == null and not b.disabled: first = b
+	var have := []
+	for p in Crafting.PARTS:
+		if Crafting.count(p) > 0: have.append("%s %d" % [Crafting.PARTS[p], Crafting.count(p)])
+	_label("Your parts: " + (", ".join(have) if not have.is_empty() else "none yet."), 17, Color("#1d3b4f"), list)
+	_label("Parts turn up on the banks around town (look for a twinkle, press F) and come back every couple of days. Lou lets you strip junk from your cooler for parts at the counter. A lure wears out after a few catches; press B to switch to it or away from it.", 15, Color("#6b6f74"), list)
+	var foot := HBoxContainer.new(); foot.add_theme_constant_override("separation", 18); body.add_child(foot)
+	_label("Bait: %s" % Game.bait_name(), 20, Color("#1d3b4f"), foot).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var back := _button("Done  [Esc]", close, true, true, foot)
+	_focus.call_deferred(first if first else back)
 
 func _draw_marina() -> void:
 	var S := Game.S

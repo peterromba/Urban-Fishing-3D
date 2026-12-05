@@ -4,7 +4,8 @@ extends Node3D
 ## twitch, nibble, bite, and the reel fight. The rules are the 2D game's fishing.gd, ported as closely
 ## as possible and still worked out in 2D tile units on the water's surface; only the drawing is new.
 ## Manholes are in too: pry a cover up with Lou's pry bar and fish the sewer from the street.
-## Left out for now: bridge shade and home-made lures.
+## Home-made lures (Crafting) each want working their own way: see lure_pull.
+## Left out for now: bridge shade.
 
 signal landed(c: Dictionary)
 signal message(text: String)
@@ -81,6 +82,7 @@ const FLUTTER := 1.3
 var line_mesh: ImmediateMesh
 var fx_mesh: ImmediateMesh
 var bobber: Node3D
+var lures := {}           # the home-made lures' little models, shown on the water instead of the bobber
 var hooked_model: Node3D
 var hooked_name := ""
 var bang: Label3D
@@ -428,7 +430,7 @@ func release_cast() -> void:
 		emit_signal("message", "Snagged a bush. Reel it back and try again." if tt == Town.T.BUSH or tt == Town.T.TREE else "That landed on dry land. Try again.")
 		return
 	bob = p; spot = region_at(p); state = "wait"; t = 0.0; wait_t = 0.0; target = null; blind = false; twitch = 0.0
-	since_tw = 99.0; hops = 0; flutter = 0.0
+	since_tw = 99.0; hops = 0; flutter = FLUTTER if Game.S.bait == "spoon" else 0.0   # a spoon flutters down as it lands
 	Sound.play("cast"); Sound.play_later(_entry(), 0.22, 0.0 if quiet else 2.0)
 	if not quiet: Sound.play_later("cast_bad", 0.23, -2.0)
 	splash = 0.35 if quiet else 0.7; splash_big = not quiet
@@ -451,6 +453,8 @@ static func fish_splash(w: float) -> String:
 func _at_lure() -> void:
 	var f: Dictionary = target.fish
 	var legend: bool = f.get("legend", false)
+	# a fish following a popper that's still popping hangs back until it stops
+	if Game.S.bait == "popper" and since_tw < 0.5: target.hover = 0.45; return
 	blind = false; t = 0.0
 	if legend and not target.faked:
 		state = "fake"; nib = randf_range(0.4, 0.55); splash = 0.6; splash_big = true; Sound.play("bite")
@@ -460,7 +464,8 @@ func _at_lure() -> void:
 		state = "tap"; nib = randf_range(0.25, 0.4); Sound.play("nibble", -6.0, 0.15)
 		if target.taps == 0 and tap_tips < 3: tap_tips += 1; emit_signal("message", "A tap… it's testing it. Don't strike yet.")
 		return
-	state = "nibble"; nib = randf_range(0.4, 1.3) * (1.5 if legend else 1.0); Sound.play("nibble")
+	# a popper gets hit on top, hard and fast
+	state = "nibble"; nib = randf_range(0.4, 1.3) * (1.5 if legend else 1.0) * (0.5 if Game.S.bait == "popper" else 1.0); Sound.play("nibble")
 
 func drop_target(wary: float) -> void:
 	if target != null:
@@ -511,16 +516,38 @@ func action_down() -> void:
 		"reel": holding = true
 
 func action_up() -> void:
+	# let go after pulling a spoon in and it flutters back down
+	if state == "wait" and holding and manhole < 0 and Game.S.bait == "spoon": flutter = FLUTTER
 	holding = false
 
 func bite_window() -> float: return 0.95 + float(Game.rod().hook)
 
 func _worked() -> void:
+	match Game.S.bait:
+		"spoon": flutter = FLUTTER
+		"jig": hops = hops + 1 if since_tw >= 0.35 and since_tw <= 1.6 else 1   # short hops about a second apart
 	since_tw = 0.0
 
 ## How the bait on the line draws fish: [how much likelier they come, how much farther they notice it].
-## Shop baits just like being twitched, as in the 2D game.
+## Each home-made lure wants working its own way (the 2D game's rules):
+##   popper  pop it, then pause: they come for the noise and hit it when it sits still
+##   spoon   twitch or pull it and let it go: they hit it as it flutters down
+##   jig     short hops about a second apart; the longer the rhythm goes the better
+## Anything else just likes being twitched.
 func lure_pull() -> Array:
+	match Game.S.bait:
+		"popper":
+			if since_tw < 0.5: return [0.9, 1.8]         # still popping: they hear it, but hold off
+			if since_tw < 2.8: return [3.0, 2.0]         # the pause
+			return [0.8, 0.0]
+		"spoon":
+			if flutter > 0 and since_tw >= 0.35 and not holding: return [3.0, 1.8]   # on the way down (not while it's being pulled up)
+			if since_tw < 0.35: return [0.9, 1.2]
+			return [0.9 if holding else 0.7, 0.8 if holding else 0.0]
+		"jig":
+			if hops >= 2 and since_tw < 1.7: return [2.0 + 0.15 * mini(hops - 2, 4), 2.0]
+			if twitch > 0: return [1.4, 1.4]
+			return [0.8, 0.0]
 	return [2.0, 1.6] if twitch > 0 else [1.0, 0.0]
 
 ## Left or right while waiting: twitch the lure across the water (left and right as you see it) and pull it
@@ -531,11 +558,13 @@ func twitch_side(dir: int) -> void:
 	twitch = 1.4; splash = 0.25; splash_big = false
 	twitch_tilt = -dir
 	_worked()
-	Sound.play("twitch", -2.0, 0.12)
+	Sound.play("pop" if Game.S.bait == "popper" else "twitch", -2.0, 0.12)
 	if manhole >= 0: return
-	var r: float = bob.distance_to(ppos()) - TWITCH_PULL
+	# the jig only hops a little way, so it can be hopped many times
+	var jig: bool = Game.S.bait == "jig"
+	var r: float = bob.distance_to(ppos()) - TWITCH_PULL * (0.55 if jig else 1.0)
 	var straight: Vector2 = ppos() + (bob - ppos()).normalized() * r
-	var side: Vector2 = bob + player.cam_right() * dir * 0.42
+	var side: Vector2 = bob + player.cam_right() * dir * (0.22 if jig else 0.42)
 	side = ppos() + (side - ppos()).normalized() * r
 	if r >= 1.0:
 		for n: Vector2 in [side, straight]:
@@ -583,7 +612,8 @@ func update(dt: float) -> void:
 					var R := 2.3 + (0.8 if Game.bait_mul(s.fish) > 1 else 0.0) + float(lp[1])
 					if s.pos.distance_to(bob) > R: continue
 					var lk: float = float(lp[0])
-					if s.fish.get("legend", false): lk = minf(lk, 1.0)
+					# legends aren't fooled by being twitched, but a home-made lure worked right still helps a little
+					if s.fish.get("legend", false): lk = 1.0 + (lk - 1.0) * 0.5 if lk > 1.0 and Crafting.is_lure(Game.S.bait) else minf(lk, 1.0)
 					var rate: float = (0.22 if s.fish.get("legend", false) else 0.45 if s.fish.pull > 0.6 else 0.85) * lk * Game.bait_mul(s.fish) * (1.0 if quiet else 0.6) * (1.0 + 0.7 * Game.wx.rain)
 					if randf() < rate * dt: s.go = true; target = s; break
 				if target == null and wait_t > 14 and randf() < dt * 0.25:
@@ -858,6 +888,8 @@ func _build_fx() -> void:
 	var stick := MeshInstance3D.new(); var sm := CylinderMesh.new(); sm.top_radius = 0.012; sm.bottom_radius = 0.012; sm.height = 0.14; stick.mesh = sm
 	stick.material_override = tmat; stick.position.y = 0.17; bobber.add_child(stick)
 	bobber.visible = false
+	for l in Crafting.LURES:
+		var n := _lure_model(l.id); n.visible = false; n.scale = Vector3.ONE * 1.6; add_child(n); lures[l.id] = n
 	bang = Label3D.new(); bang.billboard = BaseMaterial3D.BILLBOARD_ENABLED; bang.font_size = 96; bang.outline_size = 18
 	bang.modulate = Color("#e2583e"); bang.outline_modulate = Color.WHITE; bang.no_depth_test = true; bang.pixel_size = 0.006
 	bang.visible = false; add_child(bang)
@@ -916,6 +948,35 @@ func _burst(p: Vector2, size: float) -> void:
 	particles.amount = int(14 + size * 30)
 	particles.initial_velocity_max = 2.0 + size * 2.5
 	particles.restart(); particles.emitting = true
+
+## A home-made lure, small, pointing along -Z (up the line toward you).
+func _lure_model(id: String) -> Node3D:
+	var n := Node3D.new()
+	var mi := func(mesh: Mesh, col: Color, pos: Vector3, scl := Vector3.ONE, metal := 0.0, glow := 0.0) -> MeshInstance3D:
+		var m := MeshInstance3D.new(); m.mesh = mesh; m.position = pos; m.scale = scl
+		var mt := StandardMaterial3D.new(); mt.albedo_color = col; mt.metallic = metal; mt.roughness = 0.25 if metal > 0 else 0.6
+		if glow > 0: mt.emission_enabled = true; mt.emission = col; mt.emission_energy_multiplier = glow
+		m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(m); return m
+	var sph := func(r: float) -> SphereMesh: var q := SphereMesh.new(); q.radius = r; q.height = r * 2; return q
+	match id:
+		"spoon":   # a spoon bowl, flashing silver, with a twist of copper wire at the front
+			mi.call(sph.call(0.08), Color("#d9dde0"), Vector3.ZERO, Vector3(1.0, 0.25, 1.7), 1.0)
+			mi.call(sph.call(0.018), Color("#c8743a"), Vector3(0, 0.01, -0.15), Vector3.ONE, 0.8)
+		"popper":  # two bottle caps face to face, and a bead
+			var cap := CylinderMesh.new(); cap.top_radius = 0.065; cap.bottom_radius = 0.07; cap.height = 0.035
+			mi.call(cap, Color("#d8372c"), Vector3(0, 0, -0.03), Vector3.ONE, 0.6).rotation.x = PI / 2
+			mi.call(cap, Color("#2b6fb3"), Vector3(0, 0, 0.01), Vector3.ONE, 0.6).rotation.x = PI / 2
+			mi.call(sph.call(0.03), Color("#f2b134"), Vector3(0, 0, 0.06))
+		"jig":     # a bead head and a gull feather trailing behind
+			mi.call(sph.call(0.04), Color("#f08a2c"), Vector3(0, 0, -0.06), Vector3.ONE, 0.3)
+			mi.call(sph.call(0.05), Color("#eef0ee"), Vector3(0, 0.0, 0.07), Vector3(0.6, 0.25, 2.2))
+			mi.call(sph.call(0.03), Color("#9aa3a8"), Vector3(0, 0.005, 0.17), Vector3(0.5, 0.2, 1.6))
+		"glowlure":   # glow-stick goo in a bead body
+			var cp := CapsuleMesh.new(); cp.radius = 0.035; cp.height = 0.17
+			mi.call(cp, Color("#8cff6a"), Vector3.ZERO, Vector3.ONE, 0.0, 2.5).rotation.x = PI / 2
+			mi.call(sph.call(0.025), Color("#f4f4f0"), Vector3(0, 0, -0.1))
+	return n
 
 ## Where the bobber sits in 3D, with its dips and the waves.
 func _bob3(now: float) -> Vector3:
@@ -978,10 +1039,26 @@ func _draw_3d(dt: float) -> void:
 	var b3 := _bob3(now)
 	bobber.position = b3
 	bobber.rotation = Vector3(sin(now * 1.3) * 0.15, 0, cos(now * 1.1) * 0.15 + twitch_tilt * 0.4)
+	# a home-made lure shows instead of the bobber: the jig hops, the spoon rocks and sinks as it flutters down
+	var lid := String(Game.S.bait) if Crafting.is_lure(Game.S.bait) else ""
+	var on_water := bobber.visible
+	bobber.visible = on_water and lid == ""
+	for k in lures: lures[k].visible = on_water and k == lid
+	if lid != "":
+		var ln: Node3D = lures[lid]
+		var lp := b3 + Vector3(0, -0.02, 0)
+		var rock := sin(now * 1.3) * 0.12
+		if state == "wait" and lid == "jig" and since_tw < 0.3: lp.y += sin(since_tw / 0.3 * PI) * 0.12
+		if state == "wait" and lid == "spoon" and flutter > 0 and since_tw >= 0.35 and not holding:
+			var fk := 1.0 - flutter / FLUTTER
+			lp.y -= 0.05 + fk * 0.25; rock = sin(now * 13) * 0.5
+		ln.position = lp
+		var to: Vector2 = ppos() - (bob + slide)
+		ln.rotation = Vector3(0, atan2(-to.x, -to.y), rock + twitch_tilt * 0.4)
 	if state == "wait" or state == "nibble" or state == "tap":
 		if fmod(now, 1.6) < dt: ripple(bob + slide, 0.15)
 	var fighting := state == "reel" or state == "lift"
-	var end := b3 + Vector3(0, 0.22, 0)
+	var end := b3 + (Vector3(0, 0.22, 0) if lid == "" else Vector3(0, 0.0, 0))
 	if fighting:
 		_set_hooked(fish)
 		var flen := FishModels.show_len(fish, fw)

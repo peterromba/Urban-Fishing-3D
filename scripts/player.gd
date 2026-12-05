@@ -243,7 +243,7 @@ func _animate_boat(dt: float, speed: float, push: float) -> void:
 	var seat := Vector3(0, Town3D.WL + (0.22 if not skiff else 0.5), 0)
 	var back := Vector3(0, 0, 0.35 if not skiff else 1.75).rotated(Vector3.UP, yaw_m)
 	model.rotation = Vector3(duck * 1.25, yaw_m, 0)
-	model.position = seat + back - model.basis * Vector3(0, 0.85, 0)
+	model.position = seat + back - model.basis * Vector3(0, Angler.HIP_Y, 0)
 	# the legs stay flat along the boat however far back you lean
 	for l in legs: l.rotation = Vector3(PI / 2 - 0.15 - duck * 1.25, 0, 0)
 	if fishing_pose or cast_t >= 0:
