@@ -18,6 +18,7 @@ var o: Vector3            # the north-west corner of Lou's tiles, in metres
 var sz: Vector3           # the size of Lou's tiles, in metres
 var lou: Node3D           # Lou himself
 var lou_head: Node3D
+var lou_head_y := 0.0
 var body: StaticBody3D
 var lights: Array[OmniLight3D] = []
 var tv: Node3D            # the TV over the counter, from Act II on: Trent Marlowe's REEL DEAL
@@ -226,26 +227,16 @@ func _inside() -> void:
 func _lou() -> void:
 	lou = Node3D.new(); add_child(lou)
 	lou.position = Vector3(o.x + sz.x / 2 - 1.0, 0.065, o.z + 2.55)
-	var mk := func(parent: Node3D, size: Vector3, col: String, pos: Vector3) -> MeshInstance3D:
-		var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; mi.mesh = b
-		var m := StandardMaterial3D.new(); m.albedo_color = Color(col); m.roughness = 0.85; mi.material_override = m
-		mi.position = pos; parent.add_child(mi); return mi
-	var skin := "#d9a07a"
-	for sx in [-1, 1]:
-		mk.call(lou, Vector3(0.19, 0.85, 0.22), "#4a4f57", Vector3(0.13 * sx, 0.43, 0))
-	mk.call(lou, Vector3(0.6, 0.66, 0.36), "#d8c9a6", Vector3(0, 1.18, 0))            # a khaki fishing shirt
-	mk.call(lou, Vector3(0.5, 0.75, 0.04), "#3f7d3a", Vector3(0, 1.05, 0.2))          # the apron
-	for sx in [-1, 1]:
-		var a := mk.call(lou, Vector3(0.14, 0.55, 0.15), skin, Vector3(0.38 * sx, 1.2, 0.18)) as MeshInstance3D
-		a.rotation.x = -0.9
-	lou_head = Node3D.new(); lou_head.position = Vector3(0, 1.68, 0); lou.add_child(lou_head)
-	var hd := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.19; sm.height = 0.38; hd.mesh = sm
-	var hm := StandardMaterial3D.new(); hm.albedo_color = Color(skin); hd.material_override = hm; lou_head.add_child(hd)
-	mk.call(lou_head, Vector3(0.3, 0.2, 0.12), "#f2f0ea", Vector3(0, -0.1, 0.13))      # the beard
-	mk.call(lou_head, Vector3(0.24, 0.05, 0.06), "#f2f0ea", Vector3(0, 0.0, 0.17))     # the moustache
-	var hat := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.17; cm.bottom_radius = 0.2; cm.height = 0.13; hat.mesh = cm
-	var hmat := StandardMaterial3D.new(); hmat.albedo_color = Color("#2b7ea6"); hat.material_override = hmat; hat.position.y = 0.15; lou_head.add_child(hat)
-	mk.call(lou_head, Vector3(0.3, 0.03, 0.2), "#2b7ea6", Vector3(0, 0.11, 0.2))
+	# an older, stouter man: white hair and a full white beard, a khaki shirt under the green apron, the blue cap
+	var body := Figure.person({ "shirt": Color("#d8c9a6"), "pants": Color("#4a4f57"), "shoes": Color("#5a4632"), "hat": Color("#2b7ea6"),
+		"hair": Color("#e9e6de"), "brow": Color("#cfcbc2"), "beard": Color("#f2f0ea"), "apron": Color("#3f7d3a"), "girth": 1.16, "skin": Color("#d9a07a") })
+	body.rotation.y = PI; lou.add_child(body)      # the figure faces -Z; Lou faces the door
+	lou_head = body.get_meta("head")
+	lou_head_y = lou_head.position.y
+	# his hands rest on the counter
+	var arms: Array = body.get_meta("arms"); var elbows: Array = body.get_meta("elbows")
+	for i in 2:
+		arms[i].rotation = Vector3(0.55, 0, 0.2 * (-1 if i == 0 else 1)); elbows[i].rotation.x = 1.0
 	var tag := Label3D.new(); tag.text = "Lou"; tag.font_size = 40; tag.pixel_size = 0.008; tag.outline_size = 8
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.position = Vector3(0, 2.2, 0); lou.add_child(tag)
 
@@ -346,7 +337,8 @@ func update(dt: float, you: Vector3) -> void:
 	var d := you - lou.global_position
 	var want := atan2(d.x, d.z) if Vector2(d.x, d.z).length() < 9.0 else 0.0
 	lou.rotation.y = lerp_angle(lou.rotation.y, clampf(wrapf(want, -PI, PI), -1.2, 1.2), minf(1.0, dt * 3.0))
-	lou_head.position.y = 1.68 + sin(t * 1.6) * 0.01
+	lou_head.position.y = lou_head_y + sin(t * 1.6) * 0.004
+	lou_head.rotation.x = sin(t * 0.7) * 0.03
 	var A: Dictionary = Game.S.act2
 	tv.visible = int(A.ch) >= 1 or A.finished
 	if tv.visible:

@@ -193,21 +193,11 @@ func _boxm(parent: Node3D, size: Vector3, c: Color, pos: Vector3) -> MeshInstanc
 	mi.material_override = _mat(c); mi.position = pos; parent.add_child(mi)
 	return mi
 
-## A person facing -Z: legs, a shirt, arms, a head and a cap.
-func _person(parent: Node3D, shirt: Color, pants: Color, hat := Color("#24365a")) -> Node3D:
-	var p := Node3D.new(); parent.add_child(p)
-	var legs: Array = []
-	for sx in [-1, 1]:
-		var hip := Node3D.new(); hip.position = Vector3(0.13 * sx, 0.85, 0); p.add_child(hip)
-		_boxm(hip, Vector3(0.18, 0.82, 0.2), pants, Vector3(0, -0.41, 0))
-		legs.append(hip)
-	_boxm(p, Vector3(0.52, 0.62, 0.3), shirt, Vector3(0, 1.17, 0))
-	for sx in [-1, 1]: _boxm(p, Vector3(0.13, 0.58, 0.14), shirt.darkened(0.1), Vector3(0.34 * sx, 1.15, 0))
-	var head := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.17; sm.height = 0.34; head.mesh = sm
-	head.material_override = _mat(Color("#d9a07a")); head.position = Vector3(0, 1.66, 0); p.add_child(head)
-	_boxm(p, Vector3(0.34, 0.1, 0.34), hat, Vector3(0, 1.8, 0))
-	_boxm(p, Vector3(0.3, 0.03, 0.16), hat, Vector3(0, 1.76, -0.22))
-	p.set_meta("legs", legs)
+## A person facing -Z (see figure.gd). Uniforms (shirt and trousers the same colour) get a badge.
+func _person(parent: Node3D, shirt: Color, pants: Color, hat := Color("#24365a"), extra := {}) -> Node3D:
+	var o := { "shirt": shirt, "pants": pants, "hat": hat, "badge": shirt == pants }
+	o.merge(extra, true)
+	var p := Figure.person(o); parent.add_child(p)
 	return p
 
 func _box_car(c: Color) -> Node3D:
@@ -319,7 +309,12 @@ func _draw_all(pp: Vector2) -> void:
 		if b.has_meta("legs"):
 			var sw: float = sin(w.get("phase", 0.0)) * (0.5 if w.get("moving", false) else 0.0)
 			var legs: Array = b.get_meta("legs")
-			legs[0].rotation.x = sw; legs[1].rotation.x = -sw
+			var knees: Array = b.get_meta("knees"); var arms: Array = b.get_meta("arms")
+			for i in 2:
+				var q := sw if i == 0 else -sw
+				legs[i].rotation.x = q
+				knees[i].rotation.x = -maxf(0.0, -q) * 1.1 - 0.04      # the trailing knee bends
+				arms[i].rotation.x = -q * 0.7 + 0.05                    # the arms swing against the legs
 		var tag: Label3D = w.tag
 		tag.visible = on and w.alert > 0.05
 		tag.text = "!" if w.alert > 0.6 else "?"

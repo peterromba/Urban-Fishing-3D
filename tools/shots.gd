@@ -59,6 +59,8 @@ func _run() -> void:
 		await _gazette_test(); get_tree().quit(); return
 	if "act2" in OS.get_cmdline_user_args():
 		await _act2_test(); get_tree().quit(); return
+	if "people" in OS.get_cmdline_user_args():
+		await _people_test(); get_tree().quit(); return
 	if "pose" in OS.get_cmdline_user_args():
 		await _pose_test(); get_tree().quit(); return
 	if "boats" in OS.get_cmdline_user_args():
@@ -193,7 +195,7 @@ func _guards_test() -> void:
 	main.hud.shop._pay(250); await _wait(5); await _shot("g-8-chapter2")
 	print("after paying: ch=%d left=%d cash=%d goal=%s" % [S.saga.ch, S.saga.left, S.cash, Story.goal_text()])
 	main.hud.shop.close()
-	Story.on_catch({ "n": "Old Whiskers", "w": 30.0, "junk": false, "spot": 1 })
+	Story.on_catch({ "n": "Old Whiskers", "w": 30.0, "junk": false, "spot": 1, "legend": true, "mutant": false })
 	print("caught Old Whiskers: done=", S.saga.done, " goal: ", Story.goal_text())
 
 ## A land tile right beside water of the given region, scanning from (x0, y0).
@@ -368,6 +370,26 @@ func _gear_test() -> void:
 	await _shot("gr-8-story-told")
 	main.hud.shop.tab = "gear"; main.hud.shop._rebuild(); await _wait(5); await _shot("gr-9-gear")
 	main.hud.shop.close()
+
+## Lou and each kind of guard, up close from the front.
+func _people_test() -> void:
+	Game.S.sneak_lesson = true
+	Game.S.min = 11 * 60.0
+	var cs: Vector2 = main.lous.counter_spot()
+	_view(cs + Vector2(0, 0.3), -PI / 2, 0.0, -0.1, 2.6); await _wait(40); await _shot("pp-1-lou")
+	_view(cs + Vector2(0.25, 0.05), -PI / 2, 0.35, -0.02, 1.1); await _wait(20); await _shot("pp-2-lou-close")
+	# a line-up by the pond: a security guard, a groundskeeper, the HOA and the dog handler, either side of you
+	var g: Guards = main.guards
+	Game.S.min = 10 * 60.0
+	var navy := Color("#24365a")
+	var who := [[navy, navy, navy], [Color("#2f8a3e"), Color("#d9c28a"), Color("#d9c28a")], [Color("#f3a6a0"), Color("#f4efe4"), Color("#f4efe4")], [Color("#3d4a52"), navy, navy]]
+	var xs := [9.9, 10.55, 11.85, 12.5]
+	for i in 4:
+		var b: Node3D = g._person(g, who[i][0], who[i][1], who[i][2])
+		b.global_position = Town3D.w3(xs[i], 16.35, 0.0); b.rotation.y = PI
+	_view(Vector2(11.2, 16.35), PI / 2, PI, -0.05, 3.4); await _wait(30); await _shot("pp-3-lineup")
+	_view(Vector2(11.2, 16.35), PI / 2, PI + 0.5, -0.02, 1.6); await _wait(10); await _shot("pp-4-guard-close")
+	_view(Vector2(11.2, 16.35), PI / 2, PI + 1.3, -0.05, 3.2); await _wait(10); await _shot("pp-5-side")
 
 ## The angler up close: standing, walking, running, the wind-up, the cast, holding, reeling, the fight,
 ## the lift, waders, and the face.
