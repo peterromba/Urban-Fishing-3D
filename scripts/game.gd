@@ -26,6 +26,7 @@ var wx := { "k": "sunny", "rain": 0.0, "cloud": 0.1, "storm": false }
 static func fresh() -> Dictionary:
 	return {
 		"day": 1, "min": 6 * 60 + 30.0, "bait": "worms", "rod": 0,
+		"homerod": {}, "use_home": false,   # the rod you built at the workbench, and whether you're fishing it
 		"cash": 30, "gear": {}, "cooler": [], "cooler_cap": 5,   # as you start in the 2D game
 		"journal": {},     # fish name -> { w, n, spot, legend }
 		"caught": 0, "worth": 0, "bait_tip": false,
@@ -163,10 +164,15 @@ func clock_text() -> String:
 # ---------- rod and bait ----------
 ## The rod in your hands: { t, r, hook, name, lvl }. The garage-sale rod until you buy a better one at Lou's.
 func rod() -> Dictionary:
+	if using_home_rod():
+		var h: Dictionary = S.homerod
+		return { "t": float(h.t), "r": float(h.r), "hook": float(h.hook) + int(h.lvl) * 0.1, "name": h.name, "lvl": int(h.lvl), "home": true }
 	var lv := int(S.rod)
 	var d: Dictionary = rods[lv]
-	return { "t": float(d.t), "r": float(d.r), "hook": lv * 0.1, "name": d.name, "lvl": lv }
-func rod_level() -> int: return int(S.rod)
+	return { "t": float(d.t), "r": float(d.r), "hook": lv * 0.1, "name": d.name, "lvl": lv, "home": false }
+## The rod you built at the workbench is in your hands (see crafting.gd).
+func using_home_rod() -> bool: return S.get("use_home", false) and not S.get("homerod", {}).is_empty()
+func rod_level() -> int: return int(S.homerod.lvl) if using_home_rod() else int(S.rod)
 
 ## The best fish you sold today is the one Lou wants to hear about in "Tell a story" (as in the 2D game).
 func note_story(sold: Array) -> void:
@@ -250,7 +256,9 @@ func buy(g: Dictionary) -> bool:
 	else: S.gear[g.id] = 1
 	if g.id == "skiff": add_news("Local Angler Buys Used Skiff; Lou Names It After a Coffee Can")
 	if g.id == "kayak": add_news("Kayak Spotted on Mullet Canal; Ducks 'Concerned'")
-	if g.has("rod"): S.rod = maxi(int(S.rod), int(g.rod))
+	if g.has("rod"):
+		S.rod = maxi(int(S.rod), int(g.rod))
+		S.use_home = false      # a new rod from a shop goes straight in your hands
 	for b in baits:
 		if b.get("gear", "") == g.id: S.bait = b.id
 	return true
