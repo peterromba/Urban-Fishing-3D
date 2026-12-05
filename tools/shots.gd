@@ -39,6 +39,8 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "menu" in OS.get_cmdline_user_args():
+		await _menu_test(); get_tree().quit(); return
 	if "title" in OS.get_cmdline_user_args():
 		await _title_test(); get_tree().quit(); return
 	if "edge" in OS.get_cmdline_user_args():
@@ -623,8 +625,39 @@ func _title_test() -> void:
 	var m0: float = Game.S.min
 	await _wait(60); await _shot("title-1")
 	print("clock held: ", is_equal_approx(Game.S.min, m0), " version ", TitleScreen.version())
-	main.title._toggle_help(); await _wait(5); await _shot("title-2-controls")
-	main.title._toggle_help(); main.title._ask_new(); await _wait(5); await _shot("title-3-start-over")
+	main.menu.open("settings", true); await _wait(5); await _shot("title-2-settings")
+	print("title not paused: ", not get_tree().paused)
+	main.menu.back(); print("menu closed: ", not main.menu.visible)
+	main.title._ask_new(); await _wait(5); await _shot("title-3-start-over")
 	main.title._go(false); await _wait(90)
 	print("title gone: ", main.title == null, " hud ", main.hud.visible, " clock moving: ", Game.S.min > m0)
 	await _shot("title-4-in-game")
+
+
+## The pause menu, Settings and Controls: pausing, scrolling, a rebind, quality, and a small window.
+func _menu_test() -> void:
+	var m: GameMenu = main.menu
+	Game.S.bait_tip = true; Game.S.sneak_lesson = true
+	_view(Vector2(10.0, 11.2), PI / 2, 0.0, -0.3, 7.0); await _wait(20)
+	m.open("pause"); var t0: float = Game.S.min
+	await _wait(20); await _shot("menu-1-pause")
+	print("paused: ", get_tree().paused, " clock held: ", is_equal_approx(Game.S.min, t0))
+	m._go("settings"); await _wait(5); await _shot("menu-2-settings")
+	m.scroll.scroll_vertical = 10000; await _wait(5); await _shot("menu-3-settings-bottom")
+	m.back(); m._go("controls"); await _wait(5); await _shot("menu-4-controls")
+	m.scroll.scroll_vertical = 10000; await _wait(5); await _shot("menu-5-controls-bottom")
+	var took := Settings.rebind("map", KEY_N)
+	print("rebind map to N: ", Settings.key_text("map"), " took from: ", took, " event ok: ", InputMap.action_get_events("map").any(func(e): return e is InputEventKey and e.physical_keycode == KEY_N))
+	Settings.reset_keys(); print("reset: ", Settings.key_text("map"), " / walk ", Settings.key_text("up"))
+	m.waiting_for = "bait"; m._show("controls", false); await _wait(5); await _shot("menu-6-waiting-key")
+	m.back(); m.back(); m.back()
+	print("closed: ", not m.visible, " unpaused: ", not get_tree().paused)
+	Settings.set_value("quality", 0); await _wait(10); await _shot("menu-7-low-quality")
+	print("low: ssao ", main.env.ssao_enabled, " glow ", main.env.glow_enabled)
+	Settings.set_value("quality", 2); Settings.set_value("fov", 75); print("fov ", main.player.cam.fov)
+	Settings.set_value("fov", 60)
+	# a small window: the panel fits and scrolls
+	get_window().size = Vector2i(960, 540); await _wait(10)
+	m.open("controls"); await _wait(10); await _shot("menu-8-small-window")
+	m.close(); get_window().size = Vector2i(1280, 720)
+	DirAccess.remove_absolute(Settings.PATH)

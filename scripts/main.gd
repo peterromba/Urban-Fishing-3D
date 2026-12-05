@@ -30,6 +30,7 @@ var sky_mat: ShaderMaterial
 var night_t := 0.0
 var ach_t := 0.0
 var title: TitleScreen     # the title screen while it's up
+var menu: GameMenu        # the pause menu, settings and controls
 var reset_t := 0.0     # F10 pressed once: press again within 3 seconds to start over
 var catch_c := {}      # the fish on the catch card, waiting to go in the cooler or back
 
@@ -53,6 +54,7 @@ func _ready() -> void:
 	hud = Hud.new(); hud.fishing = fishing; hud.lous = lous; hud.guards = guards; add_child(hud)
 	hud.shop.closed.connect(_save)
 	hud.map.player = player
+	menu = GameMenu.new(); menu.main = self; add_child(menu)
 	var busy := func() -> bool: return hud.shop.visible or hud.card_open() or hud.map.visible or title != null
 	traffic = Traffic.new(); traffic.player = player; traffic.fishing = fishing; traffic.busy = busy; add_child(traffic); traffic.setup()
 	traffic.hit_player.connect(_knocked_down)
@@ -68,19 +70,43 @@ func _ready() -> void:
 	player.cam_lock = bool(Game.S.get("cam_lock", false))
 	prev_zone = Guards.zone_at(player.tile_pos()); prev_pos = player.tile_pos(); watch_zone = prev_zone
 	_apply_time(0.0)
+	Settings.changed.connect(_apply_quality); _apply_quality()
 	# the title screen, when the game is started for real (the test scenes put main under their own node)
 	if get_parent() == get_tree().root: _show_title()
 	else: _welcome()
+
+## The pause menu's way out: back to the title screen, or out of the game, saving first.
+func quit_to_title() -> void:
+	_save()
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+func quit_game() -> void:
+	_save()
+	get_tree().quit()
+
+## Graphics quality from Settings: Low drops the shadow softening, glow and antialiasing and draws
+## shadows nearer; High is the full look.
+func _apply_quality() -> void:
+	var q := int(Settings.v.quality)
+	env.ssao_enabled = q >= 1
+	env.ssil_enabled = q >= 2
+	env.glow_enabled = q >= 1
+	sun.directional_shadow_max_distance = [45.0, 70.0, 90.0][q]
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_blur = 0.0 if q == 0 else 1.2
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if q == 0 else Viewport.MSAA_2X
+	RenderingServer.directional_shadow_atlas_set_size(2048 if q == 0 else 4096, true)
 
 func _welcome() -> void:
 	if Game.S.has("x"):
 		hud.say("Welcome back. Day %d, %s in your pocket and %d in the cooler." % [Game.S.day, Game.money(Game.S.cash), Game.S.cooler.size()])
 	else:
-		hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast. Sell your catch at Lou's Bait & Tackle, southeast of the pond.")
+		hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast. Sell your catch at Lou's Bait & Tackle, southeast of the pond. Esc for the menu, H for the controls.")
 
 ## The title screen: the clock stops, you and the HUD wait, and a camera drifts round Maple Park Pond.
 func _show_title() -> void:
-	title = TitleScreen.new(); add_child(title)
+	title = TitleScreen.new(); title.menu = menu; add_child(title)
 	Game.hold_clock = true
 	hud.visible = false
 	player.process_mode = Node.PROCESS_MODE_DISABLED
@@ -452,11 +478,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if e.is_action_pressed("pause"):
 		if hud.card_open(): _keep_catch()
-		else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if e.is_action_pressed("fullscreen"):
-		var w := get_window()
-		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
-	if e.is_action_pressed("help"): hud.toggle_help()
+		else: menu.open("pause")
+		get_viewport().set_input_as_handled(); return
+	if e.is_action_pressed("fullscreen"): Settings.set_value("fullscreen", not Settings.v.fullscreen)
+	if e.is_action_pressed("help"): menu.open("controls"); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("new_game"): _new_game()
 	if e.is_action_pressed("journal"): hud.toggle_journal()
 	if e.is_action_pressed("camlock"):

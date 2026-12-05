@@ -48,8 +48,7 @@ func _ready() -> void:
 	meter.draw.connect(_draw_meter); root.add_child(meter)
 	_build_card(root)
 	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nK   launch or land your kayak or skiff at a canal, the river or the bay\n    (Lou sells the kayak, the marina on the bay sells the skiff)\nF on a manhole cover (with Lou's pry bar)   fish the sewer from the street\nThe storm drain grate needs a flashlight and waders from Lou's\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal (again for the Gazette, again for the Wall of Fame) · M   map\nC   camera lock (the camera follows behind you) · H   this help\nF10 twice   start a new game (the game saves by itself)")
-	help.visible = true
-	get_tree().create_timer(14.0).timeout.connect(func(): help.visible = false)
+	help.visible = false   # the Controls page in the menu (H) took over from this
 	journal = _panel(root, "")
 	journal_text = journal.get_child(0)
 	journal.visible = false
