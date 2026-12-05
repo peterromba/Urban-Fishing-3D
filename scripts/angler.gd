@@ -103,42 +103,10 @@ func _joint(parent: Node3D, pos: Vector3) -> Node3D:
 ## [y, half width, depth in front, depth behind, x centre, z centre]; n above 2 squares the section off
 ## (a ribcage, a fist, a shoe), 2 is an ellipse. The ends close to a point, so give them small sections.
 func _loft(rings: Array, seg := 20, n := 2.0) -> ArrayMesh:
-	var rs := rings.duplicate()
-	rs.sort_custom(func(a, b): return a[0] > b[0])
-	# close both ends
-	var top: Array = rs[0].duplicate(); top[0] += 0.001; top[1] = 0.0005; top[2] = 0.0005; top[3] = 0.0005
-	var bot: Array = rs[-1].duplicate(); bot[0] -= 0.001; bot[1] = 0.0005; bot[2] = 0.0005; bot[3] = 0.0005
-	rs.push_front(top); rs.push_back(bot)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var e := 2.0 / n
-	for r in rs:
-		var x0: float = r[4] if r.size() > 4 else 0.0
-		var z0: float = r[5] if r.size() > 5 else 0.0
-		for k in seg:
-			var a := TAU * k / seg
-			var c := cos(a); var sn := sin(a)
-			var cx := signf(sn) * pow(absf(sn), e)
-			var cz := signf(c) * pow(absf(c), e)
-			st.add_vertex(Vector3(x0 + float(r[1]) * cx, r[0], z0 - (float(r[2]) if c > 0.0 else float(r[3])) * cz))
-	for i in rs.size() - 1:
-		for k in seg:
-			var a := i * seg + k
-			var b := i * seg + (k + 1) % seg
-			var c2 := (i + 1) * seg + k
-			var d := (i + 1) * seg + (k + 1) % seg
-			st.add_index(a); st.add_index(c2); st.add_index(b)
-			st.add_index(b); st.add_index(c2); st.add_index(d)
-	st.generate_normals()
-	return st.commit()
+	return Figure.loft(rings, seg, n)
 
-## The rounded end of a limb: three sections closing a section of half width w (f in front, b behind)
-## into a dome, upward or downward from y.
 func _dome(y: float, w: float, f: float, b: float, up: bool, x0 := 0.0, z0 := 0.0) -> Array:
-	var out := []
-	for deg in [32.0, 60.0, 82.0]:
-		var t := deg_to_rad(deg)
-		out.append([y + (1.0 if up else -1.0) * w * sin(t), w * cos(t), f * cos(t), b * cos(t), x0, z0])
-	return out
+	return Figure.dome(y, w, f, b, up, x0, z0)
 
 func _ready() -> void:
 	var skin := _mat(SKIN, 0.62)
