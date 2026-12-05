@@ -52,6 +52,7 @@ var seated := false
 var state := "idle"       # the fishing state, as in fishing.gd
 var cast_t := -1.0        # 0..1 through the cast after you let go
 var power := 0.0          # how far the cast is wound up
+var windup_t := 0.0       # how long you've been winding up, for the slow rock back and forth
 var rod_pull := 0
 var rod_bend := 0.0
 var reeling := false
@@ -243,8 +244,15 @@ func set_waders(on: bool) -> void:
 func _ease(x: float) -> float: return x * x * (3.0 - 2.0 * x)
 
 ## Turns a joint toward an Euler pose, quickly or gently.
+## Keeps its own copy of each joint's angles: Godot hands `rotation` back in its own form (an arm raised
+## past straight up comes back flipped round), and easing from that sends the joint spinning the long way.
 func _to(n: Node3D, r: Vector3, k: float) -> void:
-	n.rotation = n.rotation.lerp(r, k)
+	var now: Vector3 = n.get_meta("pose", n.rotation)
+	# something else (sitting down in a boat, say) set the joint directly: start from there
+	if not Basis.from_euler(now).is_equal_approx(n.basis): now = n.rotation
+	now = now.lerp(r, k)
+	n.set_meta("pose", now)
+	n.rotation = now
 
 ## Two-bone IK for an arm: aims the shoulder and bends the elbow so the hand reaches `target` (global),
 ## with the elbow pointing toward `pole` (a direction in the chest's space). Blends with the arm's FK pose by w.
@@ -271,11 +279,12 @@ func _arm_ik(i: int, target: Vector3, pole: Vector3, w: float) -> void:
 	sh.basis = fk.slerp(ik, w)
 	elbows[i].rotation = elbows[i].rotation.lerp(Vector3(bend, 0, 0), w)
 
-## The rod's pitch above level, in the model's frame (forward is -Z).
+## The rod's pitch above level, in the model's frame (forward is -Z), all the way round: past straight
+## up (over your shoulder in the wind-up) it keeps counting, so the rod can be aimed back there.
 func _rod_pitch_now() -> float:
 	var b: Basis = global_transform.basis.inverse() * rod_root.global_transform.basis
 	var fwd: Vector3 = -b.z
-	return atan2(fwd.y, Vector2(fwd.x, fwd.z).length())
+	return atan2(fwd.y, -fwd.z)
 
 ## Everything for one frame: works out a target pose from what you're doing and eases the joints to it.
 func animate(dt: float) -> void:
@@ -284,7 +293,8 @@ func animate(dt: float) -> void:
 		_last_state = state
 	hook_t = maxf(0.0, hook_t - dt)
 	breath += dt * 1.7
-	var k := 1.0 - exp(-dt * (26.0 if cast_t >= 0 or state == "power" or hook_t > 0 else 12.0))
+	var k := 1.0 - exp(-dt * (26.0 if cast_t >= 0 or hook_t > 0 else 6.0 if state == "power" else 12.0))
+	windup_t = windup_t + dt if state == "power" else 0.0
 	var amt := clampf(speed / 4.2, 0.0, 1.6)
 	var moving := speed > 0.1 and not seated
 	if moving: walk_t += dt * speed * (2.0 if not running else 1.75)
@@ -349,10 +359,12 @@ func animate(dt: float) -> void:
 		ik_w = 1.0
 		match state:
 			"power":
-				# the wind-up: the rod back over your right shoulder, both hands up by your ear, winding further with power
-				r_sh = Vector3(2.0 + power * 0.25, -0.05, 0.3); r_el = Vector3(1.25, 0, 0)
-				pitch = 1.85 + power * 0.45; rod_yaw = -0.25
-				ch = Vector3(0, -0.3 - power * 0.15, 0); sp.x = 0.06 + power * 0.06; hd = Vector3(0.05, 0.3 + power * 0.15, 0)
+				# the wind-up: the rod back over your right shoulder, both hands up by your ear, rocking slowly
+				# back and forth like you're about to let it go (on its own slow beat, not the power meter's)
+				var w := (1.0 - cos(windup_t * 1.7)) / 2.0
+				r_sh = Vector3(1.95 + w * 0.2, -0.05, 0.3); r_el = Vector3(1.25, 0, 0)
+				pitch = 1.8 + w * 0.35; rod_yaw = -0.25
+				ch = Vector3(0, -0.3 - w * 0.12, 0); sp.x = 0.06 + w * 0.05; hd = Vector3(0.05, 0.3 + w * 0.1, 0)
 				ik_pole = Vector3(-0.8, -0.6, -0.2)
 				bail_open = true
 			"bite", "nibble", "tap", "fake":
@@ -387,7 +399,7 @@ func animate(dt: float) -> void:
 	_to(shoulders[0], l_sh, k); _to(elbows[0], l_el, k)
 	# the rod: turn it in the hand so it points where it should, whatever the arm is doing
 	var now_p := _rod_pitch_now()
-	rod_root.rotation.x = lerpf(rod_root.rotation.x, rod_root.rotation.x + (pitch - now_p), k)
+	rod_root.rotation.x = lerpf(rod_root.rotation.x, rod_root.rotation.x + angle_difference(now_p, pitch), k)
 	rod_root.rotation.y = lerpf(rod_root.rotation.y, rod_yaw, k)
 	var bend := clampf(rod_bend, 0.0, 1.3)
 	for i in rod_segs.size():

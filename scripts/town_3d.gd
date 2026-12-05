@@ -32,6 +32,7 @@ func build() -> void:
 	Town.build()
 	_ground()
 	_water()
+	_outskirts()
 	_buildings()
 	_props()
 	_collision()
@@ -238,7 +239,9 @@ func _water() -> void:
 					var tx: int = x + c.x + o.x
 					var ty: int = y + c.y + o.y
 					var dd := 0
-					if Town.inb(tx, ty) and (is_water(Town.t_at(tx, ty)) or is_deck(tx, ty)): dd = maxi(1, Town.depth[Town.idx(tx, ty)])
+					# past the edge of the map the water carries on (see _outskirts), so no shallow rim there
+					tx = clampi(tx, 0, Town.MW - 1); ty = clampi(ty, 0, Town.MH - 1)
+					if is_water(Town.t_at(tx, ty)) or is_deck(tx, ty): dd = maxi(1, Town.depth[Town.idx(tx, ty)])
 					dmin = mini(dmin, dd)
 				vs.append([w3(x + c.x, y + c.y, WL), Color(dmin / 9.0, kind, 0)])
 			st.set_normal(Vector3.UP)
@@ -258,6 +261,83 @@ func _water() -> void:
 			for k in [0, 1, 2, 0, 2, 3]: fs.add_vertex(q[k])
 	flood = _mesh_node(fs, water_mat, false)
 	flood.name = "Flood"; flood.visible = false
+
+# ---------- past the edge of the map ----------
+const OUT := 160          # tiles of country drawn past each edge, with the canals and the bay carrying on
+const FAR := 1500         # and then plain grass, and the sea to the south, out to the horizon
+const SEA_Y := 161        # from here down the map's edges are bay and then open sea
+
+## Water out here if the edge tile it lines up with is water (so canals run on out of town and the bay
+## opens out); grass everywhere else.
+static func _out_wet(x: int, y: int) -> bool:
+	if y >= SEA_Y and (x < 0 or x >= Town.MW or y >= Town.MH): return true
+	var cx := clampi(x, 0, Town.MW - 1)
+	var cy := clampi(y, 0, Town.MH - 1)
+	return is_water(Town.t_at(cx, cy)) or is_deck(cx, cy)
+
+## So the town doesn't stop at a cliff into nothing: grass on past the edges, the canals running on out of
+## town, the bay opening into the sea to the south. You can't walk out there (the map's edge walls stay),
+## it's only something to look at. Rows of the same thing are drawn as one long quad to keep it cheap.
+func _outskirts() -> void:
+	var gs := SurfaceTool.new(); gs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ws := SurfaceTool.new(); ws.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var grass := Color(COL[T.GRASS])
+	var bank := Color("#8a7a5c")
+	var gh := 0.02
+	for y in range(-OUT, Town.MH + OUT):
+		var x := -OUT
+		while x < Town.MW + OUT:
+			if Town.inb(x, y): x = Town.MW; continue
+			# a run of cells along the row that are all grass or all the same water
+			var wet := _out_wet(x, y)
+			var cx := clampi(x, 0, Town.MW - 1); var cy := clampi(y, 0, Town.MH - 1)
+			var bed := top_h(cx, cy) if wet else gh
+			var x2 := x + 1
+			while x2 < Town.MW + OUT and not Town.inb(x2, y) and _out_wet(x2, y) == wet \
+					and (not wet or top_h(clampi(x2, 0, Town.MW - 1), cy) == bed): x2 += 1
+			if wet:
+				var deep := Town.t_at(cx, cy) == T.DEEP or y >= Town.MH
+				if y >= Town.MH: bed = bottom_h(cx, Town.MH - 1)
+				_quad(gs, w3(x, y, bed), w3(x2, y, bed), w3(x2, y + 1, bed), w3(x, y + 1, bed), Color("#6b6544").darkened(0.4), Rect2(0, 0, 1, 1), Vector2(10, 0))
+				var wc := Color(1.0, 1.0 if deep else 0.0, 0)
+				ws.set_normal(Vector3.UP)
+				for v in [w3(x, y, WL), w3(x2, y, WL), w3(x2, y + 1, WL), w3(x, y, WL), w3(x2, y + 1, WL), w3(x, y + 1, WL)]:
+					ws.set_color(wc); ws.add_vertex(v)
+			else:
+				_quad(gs, w3(x, y, gh), w3(x2, y, gh), w3(x2, y + 1, gh), w3(x, y + 1, gh), grass, Rect2(0, 0, 1, 1), Vector2(0, 0))
+				# banks down to the water beside this run, and a step down to anything lower at the map's edge
+				for xx in range(x, x2):
+					for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+						var nx: int = xx + d.x
+						var ny: int = y + d.y
+						var nh: float
+						if Town.inb(nx, ny): nh = top_h(nx, ny)
+						elif _out_wet(nx, ny): nh = top_h(clampi(nx, 0, Town.MW - 1), clampi(ny, 0, Town.MH - 1))
+						else: continue
+						if nh >= gh - 0.001: continue
+						_side(gs, xx, y, d, gh, nh, bank if nh < -0.5 else grass.darkened(0.12), 8 if nh < -0.5 else 0)
+			x = x2
+	# and on to the horizon: grass to the north, east and west, the open sea to the south
+	var o := float(OUT)
+	var f := float(FAR)
+	var w := float(Town.MW)
+	var h := float(Town.MH)
+	for r in [Rect2(-f, -f, w + 2 * f, f - o), Rect2(-f, -o, f - o, SEA_Y + o), Rect2(w + o, -o, f - o, SEA_Y + o)]:
+		_quad(gs, w3(r.position.x, r.position.y, gh), w3(r.end.x, r.position.y, gh), w3(r.end.x, r.end.y, gh), w3(r.position.x, r.end.y, gh), grass, Rect2(0, 0, 1, 1), Vector2(0, 0))
+	var sea_bed := bottom_h(0, Town.MH - 1)
+	for r in [Rect2(-f, SEA_Y, f - o, h + f - SEA_Y), Rect2(w + o, SEA_Y, f - o, h + f - SEA_Y), Rect2(-o, h + o, w + 2 * o, f - o)]:
+		_quad(gs, w3(r.position.x, r.position.y, sea_bed), w3(r.end.x, r.position.y, sea_bed), w3(r.end.x, r.end.y, sea_bed), w3(r.position.x, r.end.y, sea_bed), Color("#6b6544").darkened(0.4), Rect2(0, 0, 1, 1), Vector2(10, 0))
+		ws.set_normal(Vector3.UP)
+		for v in [w3(r.position.x, r.position.y, WL), w3(r.end.x, r.position.y, WL), w3(r.end.x, r.end.y, WL), w3(r.position.x, r.position.y, WL), w3(r.end.x, r.end.y, WL), w3(r.position.x, r.end.y, WL)]:
+			ws.set_color(Color(1, 1, 0)); ws.add_vertex(v)
+	# the far grass stops at the sea with a bank on the west and east sides
+	for side in [[-f, -o], [w + o, w + f]]:
+		var a := w3(side[1], SEA_Y, gh); var b := w3(side[0], SEA_Y, gh)
+		_quad(gs, a, b, Vector3(b.x, sea_bed, b.z), Vector3(a.x, sea_bed, a.z), bank, Rect2(0, 0, 1, 1), Vector2(8, 0))
+	var gmat := ShaderMaterial.new(); gmat.shader = load("res://scripts/ground.gdshader")
+	var gmi := _mesh_node(gs, gmat, false); gmi.name = "Outskirts"
+	var wmi := _mesh_node(ws, water_mat, false); wmi.name = "OutskirtsWater"
+	for mi in [gmi, wmi]: mi.extra_cull_margin = 0.0
 
 # ---------- buildings ----------
 func _buildings() -> void:
