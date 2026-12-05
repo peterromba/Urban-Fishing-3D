@@ -33,7 +33,16 @@ static func _box(s: Vector3) -> BoxMesh:
 ## A smooth body part: a skin stretched over a stack of cross-sections, top to bottom. Each one is
 ## [y, half width, depth in front, depth behind, x centre, z centre]; n above 2 squares the section off
 ## (a ribcage, a fist, a shoe), 2 is an ellipse. The ends close to a point, so give them small sections.
+static var _cache := {}      # the same shape is only built once, however many people wear it
+
 static func loft(rings: Array, seg := 20, n := 2.0) -> ArrayMesh:
+	var key := "%s|%d|%.2f" % [rings, seg, n]
+	if _cache.has(key): return _cache[key]
+	var m := _loft(rings, seg, n)
+	_cache[key] = m
+	return m
+
+static func _loft(rings: Array, seg: int, n: float) -> ArrayMesh:
 	var rs := rings.duplicate()
 	rs.sort_custom(func(a, b): return a[0] > b[0])
 	# close both ends
@@ -74,7 +83,7 @@ static func dome(y: float, w: float, f: float, b: float, up: bool, x0 := 0.0, z0
 ## A person standing at the origin, facing -Z, feet on the ground. o can hold: shirt, pants, shoes, skin,
 ## hair (Colors); hat (a Color for a ball cap, or leave it out); beard (a Color for a full beard and
 ## moustache); apron (a Color); girth (1 is slim, more is stouter); badge (true for a uniform's badge);
-## shorts (true for bare knees). The joints come back as metas: legs, knees, arms, elbows, head.
+## shorts (true for bare knees); long_hair (true for hair to the shoulders). The joints come back as metas: legs, knees, arms, elbows, head.
 static func person(o: Dictionary = {}) -> Node3D:
 	var skin_c: Color = o.get("skin", Color("#d9a27c"))
 	var shirt_c: Color = o.get("shirt", Color("#24365a"))
@@ -157,6 +166,9 @@ static func person(o: Dictionary = {}) -> Node3D:
 	_m(head, _sph(0.02), mat(skin_c.darkened(0.04), 0.6), Vector3(0, 0.049, -0.089), Vector3.ZERO, Vector3(0.8, 0.22, 0.4))         # lower lip
 	var hr := [[0.055, 0.066, 0.001, 0.05, 0.0, 0.03], [0.09, 0.0825, 0.001, 0.063, 0.0, 0.03], [0.14, 0.0845, 0.001, 0.0725, 0.0, 0.03], [0.16, 0.084, 0.001, 0.072, 0.0, 0.03]]
 	if not o.has("hat"): hr += [[0.2, 0.081, 0.001, 0.07, 0.0, 0.03], [0.23, 0.055, 0.001, 0.05, 0.0, 0.03]]
+	if o.get("long_hair", false):
+		# longer hair: down over the ears and the back of the neck to the shoulders
+		_m(head, loft([[0.15, 0.087, 0.012, 0.076, 0.0, 0.03], [0.09, 0.09, 0.02, 0.07, 0.0, 0.03], [0.03, 0.088, 0.012, 0.06, 0.0, 0.035], [-0.03, 0.08, 0.004, 0.05, 0.0, 0.04], [-0.06, 0.06, 0.002, 0.035, 0.0, 0.045]], 20, 2.15), hair)
 	_m(head, loft(hr, 20, 2.15), hair)
 	if not o.has("hat"):
 		_m(head, loft([[0.17, 0.084, 0.092, 0.104], [0.2, 0.082, 0.092, 0.101], [0.228, 0.067, 0.073, 0.083], [0.244, 0.038, 0.04, 0.048]], 22, 2.15), hair)   # the top of the hair

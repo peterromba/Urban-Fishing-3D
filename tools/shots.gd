@@ -39,6 +39,8 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "folk" in OS.get_cmdline_user_args():
+		await _folk_test(); get_tree().quit(); return
 	if "rods" in OS.get_cmdline_user_args():
 		await _rods_test(); get_tree().quit(); return
 	if "lures" in OS.get_cmdline_user_args():
@@ -695,6 +697,52 @@ func _menu_test() -> void:
 
 
 ## Home-made lures: a part on a bank, the workbench, making lures, fishing them, wearing one out, stripping junk.
+## Townspeople: walkers on the sidewalks (day, rain, late night), dogs, and locals fishing the banks.
+func _folk_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	var fk: Townsfolk = main.folk
+	print("walkers ", fk.walkers.size(), " anglers ", fk.anglers.size(), " at ", fk.anglers.map(func(a): return [a.at, Town.region[Town.idx(floori(a.at.x), floori(a.at.y))]]))
+	var t0 := Time.get_ticks_msec()
+	await _wait(60)
+	print("60 frames: ", Time.get_ticks_msec() - t0, " ms; visible walkers ", fk.walkers.filter(func(w): return w.visible).size())
+	# the angler nearest home
+	var a0: Dictionary = fk.anglers[0]
+	for a in fk.anglers: if a.at.distance_to(Vector2(10, 16)) < a0.at.distance_to(Vector2(10, 16)): a0 = a
+	_view(a0.at + Vector2(1.6, 0.9), PI, 0.6, -0.15, 3.0); await _wait(30); await _shot("fk-1-angler")
+	_view(a0.at + Vector2(-1.2, 1.4), 0.0, -0.9, -0.1, 2.4); await _wait(20); await _shot("fk-2-angler-close")
+	# bring a crowd to a downtown sidewalk
+	var spot := Vector2(40.5, 112.5)
+	var k := 0
+	for w in fk.walkers:
+		for tries in 200:
+			var c := Vector2i(floori(spot.x) + randi_range(-7, 7), floori(spot.y) + randi_range(-7, 7))
+			if not Townsfolk._walkable(c): continue
+			var ex := Townsfolk._exits(c, Vector2i.ZERO)
+			if ex.is_empty(): continue
+			w.cell = c; w.d = ex.pick_random(); w.next = c + w.d; w.p = Vector2(c) + Vector2(0.5, 0.5); k += 1
+			break
+	print("moved ", k)
+	_view(spot, PI / 2, 0.3, -0.25, 9.0); await _wait(90); await _shot("fk-3-downtown")
+	_view(spot, PI / 2, 0.3, -0.1, 3.5); await _wait(60); await _shot("fk-4-street-level")
+	var dogw = null
+	for w in fk.walkers: if w.dog != null and w.visible: dogw = w
+	if dogw != null:
+		_view(dogw.p + Vector2(1.5, 0.6), PI, 0.5, -0.1, 2.5); await _wait(8); await _shot("fk-5-dog")
+	# someone walking at you stops, then turns back
+	var w0: Townsfolk.Walker = fk.walkers[0]
+	w0.p = main.player.tile_pos() - Vector2(w0.d) * 0.6; w0.pause = 0.0
+	await _wait(10); print("stops for you: ", not w0.moving)
+	# rain: umbrellas
+	Game.wx = { "k": "rain", "rain": 0.7, "cloud": 0.9, "storm": false }
+	_view(spot, PI / 2, 0.3, -0.2, 6.0); await _wait(30); await _shot("fk-6-rain")
+	print("umbrellas up: ", fk.walkers.filter(func(w): return w.visible and w.umbrella.visible).size())
+	# late at night hardly anyone is out (people change only while you're away, so step away and back)
+	S.min = 1 * 60.0
+	_view(Vector2(10, 16.35), PI / 2, 0.0, -0.3, 5.0); await _wait(20)
+	print("out at 1 AM: ", fk.walkers.filter(func(w): return w.out).size(), " of ", fk.walkers.size(), "; anglers out: ", fk.anglers.filter(func(a): return a.on).size())
+	S.min = 12 * 60.0; await _wait(20)
+
 ## Home-built rods: a rod part on a bank, the workbench's rod tab, building one, and fishing it.
 func _rods_test() -> void:
 	var S := Game.S
