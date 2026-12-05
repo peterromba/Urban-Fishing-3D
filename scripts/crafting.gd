@@ -161,6 +161,8 @@ static func pick(i: int) -> String:
 		" Make lures from parts at the workbench beside your house." if first else ""]
 
 static func _a(s: String) -> String:
+	# beads, wine corks, bottle caps: "some", not "a"
+	if s.ends_with("s") and not s.ends_with("ss"): return "some " + s.to_lower()
 	return ("an " if s[0].to_lower() in "aeiou" else "a ") + s.to_lower()
 
 # ---------- stripping junk ----------

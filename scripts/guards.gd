@@ -122,7 +122,11 @@ static func park_open() -> bool:
 	var h := Game.hour()
 	return h >= 9 and h < 18
 
+## The watchers' own clock: patrols and camera sweeps stand still while the game is paused or a shop is open.
+var clock := 0.0
+
 func update(dt: float) -> void:
+	clock += dt
 	var pp := player.tile_pos()
 	var was_plane := plane_t < 5
 	plane_t = fmod(plane_t + dt, PLANE_CYCLE)
@@ -132,7 +136,7 @@ func update(dt: float) -> void:
 	hoa_open = hoa_gate_open()
 	hoa_swing = move_toward(hoa_swing, 1.0 if hoa_open else 0.0, dt * 1.8)
 	park_swing = move_toward(park_swing, 1.0 if park_open() else 0.0, dt * 1.2)
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := clock
 	var seen_by = null
 	var pz := zone_at(pp)
 	for w in watchers:
@@ -291,7 +295,7 @@ func _make_gate(which: String, at: Vector2i, iron: Color, post: Color) -> void:
 
 ## A cone on the ground for each watcher on duty near you, cut short by walls, buildings and trees.
 func _draw_all(pp: Vector2) -> void:
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := clock
 	for w in watchers:
 		var on := active(w)
 		var root: Node3D = w.root
