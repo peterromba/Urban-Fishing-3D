@@ -13,7 +13,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in 16:
 		var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
-	for k in ["day", "night", "gulls"]:
+	for k in ["day", "night", "gulls", "rain"]:
 		var p := AudioStreamPlayer.new(); p.volume_db = -80; p.stream = _stream("amb_" + k, true); add_child(p); p.play(); amb[k] = p
 	reel = AudioStreamPlayer.new(); reel.stream = _stream("amb_reel", true); reel.volume_db = -6; add_child(reel)
 	motor = AudioStreamPlayer.new(); motor.stream = _stream("amb_motor", true); motor.volume_db = -80; add_child(motor)
@@ -55,9 +55,11 @@ func play_later(name: String, delay: float, db := 0.0) -> void:
 ## Day and night ambience cross-fade with the clock; the reel's whir runs while you reel.
 func _process(dt: float) -> void:
 	var dk := Game.darkness() / 0.62
-	_fade(amb.day, lerpf(-14.0, -60.0, dk), dt)
-	_fade(amb.night, lerpf(-60.0, -14.0, dk), dt)
-	_fade(amb.gulls, lerpf(-22.0, -60.0, dk), dt)
+	var r: float = Game.wx.rain
+	_fade(amb.day, lerpf(-14.0, -60.0, dk) - r * 10.0, dt)
+	_fade(amb.night, lerpf(-60.0, -14.0, dk) - r * 8.0, dt)
+	_fade(amb.gulls, lerpf(-22.0, -60.0, maxf(dk, r)), dt)
+	_fade(amb.rain, linear_to_db(maxf(r, 0.001)) - 4.0, dt)
 
 func _fade(p: AudioStreamPlayer, to: float, dt: float) -> void:
 	p.volume_db = move_toward(p.volume_db, to, dt * 30.0)

@@ -2,6 +2,7 @@ shader_type spatial;
 // The ground: vertex colour from the tile type, with a surface pattern in world space so it doesn't
 // look tiled. UV2.x picks the surface: 0 grass, 1 fairway, 2 asphalt, 3 sidewalk pavers, 4 concrete
 // slabs, 5 plaza pavers, 6 sand, 7 gravel path, 8 bank and walls, 9 runway, 10 lake bed, 11 dock planks.
+uniform float wet = 0.0;    // after rain: darker, shinier pavement and puddles
 varying flat float kind;
 varying vec3 wpos;
 
@@ -94,7 +95,18 @@ void fragment() {
 		shade = 0.75 + 0.35 * fbm(p * 0.4);
 		tint = mix(vec3(1.0), vec3(0.7, 1.05, 0.7), smoothstep(0.55, 0.7, fbm(p * 0.25 + 4.0)));
 	}
-	ALBEDO = col * shade * tint;
+	vec3 alb = col * shade * tint;
+	float spec = 0.3;
+	if (wet > 0.01) {
+		// roads, pavements, concrete, plazas, the runway and the docks hold water; grass and sand soak it up
+		float hard = (k > 1.5 && k < 5.5) || (k > 8.5 && k < 9.5) || k > 10.5 ? 1.0 : 0.0;
+		float pud = smoothstep(0.58, 0.66, fbm(p * 0.35 + 3.0)) * hard * smoothstep(0.3, 0.8, wet);
+		alb *= 1.0 - wet * (0.12 + 0.2 * hard) - pud * 0.25;
+		rough = mix(rough, mix(rough, 0.32, hard), wet);
+		rough = mix(rough, 0.04, pud);
+		spec = mix(spec, 0.55, max(pud, wet * hard * 0.5));
+	}
+	ALBEDO = alb;
 	ROUGHNESS = rough;
-	SPECULAR = 0.3;
+	SPECULAR = spec;
 }

@@ -37,6 +37,8 @@ func _run() -> void:
 		await _save_test(); get_tree().quit(); return
 	if "gear" in OS.get_cmdline_user_args():
 		await _gear_test(); get_tree().quit(); return
+	if "weather" in OS.get_cmdline_user_args():
+		await _weather_test(); get_tree().quit(); return
 	if "gazette" in OS.get_cmdline_user_args():
 		await _gazette_test(); get_tree().quit(); return
 	if "act2" in OS.get_cmdline_user_args():
@@ -447,3 +449,50 @@ func _gazette_test() -> void:
 	main.hud.toggle_journal(); main.hud.toggle_journal(); await _wait(5); await _shot("gz-3-gazette-page")
 	main.hud.toggle_journal(); print("journal closed: ", not main.hud.journal.visible)
 	Game.save_game(); Game.load_game(); print("after reload: ", Game.S.news.size(), " headlines, first day type ", typeof(Game.S.news[0].day))
+
+## Weather and the king tide: a storm afternoon with lightning, wet streets after it, dawn mist,
+## and Low Street flooded on a tide day with fish in the flood.
+func _weather_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true
+	var storm := 3
+	while Weather.kind(storm) != "storm": storm += 1
+	var tide := storm + 1
+	while tide % 4 != 3: tide += 1
+	print("storm day ", storm, " tide day ", tide, " kinds 1-16: ", range(1, 17).map(func(d): return Weather.kind(d)))
+	var at := func(d: int, h: float): S.day = d; S.min = (d - 1) * 1440.0 + h * 60.0
+	if "mist" in OS.get_cmdline_user_args():
+		at.call(storm + 1, 5.6); await _wait(5)
+		_view(Vector2(10.0, 11.2), PI / 2, 0.0, -0.2, 9.0); await _wait(20)
+		print("mist: ", main.mist, " at ", Game.clock_text()); await _shot("wx-4-dawn-mist")
+		S.day = tide - 1; S.min = (tide - 1) * 1440.0 - 1.0; await _wait(20)
+		print("news: ", S.news.slice(0, 4).map(func(n): return n.text))
+		return
+	at.call(storm, 15.5); await _wait(5)
+	_view(Vector2(36.0, 36.0), 0.3, 0.2, -0.25, 9.0); await _wait(90)
+	print("wx ", Game.wx, " label ", Weather.label())
+	await _shot("wx-1-storm")
+	for i in 3: main.weather.flash = 1.0; await _wait(1)
+	main.weather.flash = 1.0; await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out.path_join("wx-2-lightning.png"))
+	at.call(storm, 18.6); await _wait(60)
+	print("wet at 6:36 PM: ", main.wet)
+	await _shot("wx-3-wet-streets")
+	at.call(storm + 1, 5.6); await _wait(5)
+	_view(Vector2(10.0, 11.2), PI / 2, 0.0, -0.2, 9.0); await _wait(20)
+	print("mist: ", main.mist)
+	await _shot("wx-4-dawn-mist")
+	at.call(tide, 9.0); await _wait(10)
+	_view(Vector2(18.0, 61.4), PI / 2, 0.5, -0.38, 11.0); await _wait(30)
+	await _shot("wx-5-low-street-before")
+	at.call(tide, 11.0); await _wait(160)
+	var n7: int = main.fishing.shadows.filter(func(sh): return sh.reg == 7).size()
+	print("flood ", Game.flood_level(), " region at Low St: ", main.fishing.region_at(Vector2(18.5, 63.5)), " fish in the flood: ", n7, " chip: ", Game.tide_chip())
+	await _shot("wx-6-king-tide")
+	main.player.set_tile_pos(Vector2(18.0, 62.5)); _view(Vector2(18.0, 62.5), PI / 2, 0.0, -0.3, 7.0); await _wait(20)
+	main.fishing.start_cast(); await _wait(30); await _shot("wx-7-cast-in-flood")
+	main.fishing.cancel()
+	at.call(tide, 15.0); await _wait(60)
+	print("after 3 PM: flood ", Game.flood_level(), " leaving: ", main.fishing.shadows.filter(func(sh): return sh.reg == 7 and not sh.leaving).size())
+	S.day = tide - 1; S.min = (tide - 1) * 1440.0 - 1.0; await _wait(20)
+	print("news: ", S.news.slice(0, 4).map(func(n): return n.text))

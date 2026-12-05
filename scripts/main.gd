@@ -9,6 +9,10 @@ var hud: Hud
 var guards: Guards
 var boats: Boats
 var drain: Drain
+var weather: Weather
+var wet_t := 0.0
+var wet := 0.0       # how wet the streets are (Weather.wetness), checked twice a second
+var mist := 0.0
 var grate_seen := -999.0
 var geiger_t := 0.0
 var dose_note := 0
@@ -34,6 +38,7 @@ func _ready() -> void:
 	lous = Lous.new(); add_child(lous); lous.build(town)
 	boats = Boats.new(); add_child(boats); boats.build()
 	drain = Drain.new(); add_child(drain); drain.build(town)
+	weather = Weather.new(); add_child(weather)
 	player = Player.new(); add_child(player)
 	player.set_tile_pos(START)
 	fishing = Fishing.new(); fishing.player = player; add_child(fishing)
@@ -58,6 +63,7 @@ func _ready() -> void:
 
 func _on_new_day() -> void:
 	Game.new_order()
+	if Game.tide_day(): hud.say("King tide today: Low Street floods from 10 AM to 2 PM.", 6.0)
 	for w in guards.watchers: w.alert = 0.0
 
 ## Caught on private ground: a fine that goes up each time, and you're walked back out. Your cooler is safe.
@@ -220,25 +226,50 @@ func _apply_time(dt: float) -> void:
 	var warm := clampf(1.0 - absf(day_u - 0.5) * 2.0, 0.0, 1.0)
 	sun.light_color = Color(1.0, 0.68, 0.45).lerp(Color(1.0, 0.96, 0.88), warm).lerp(Color(0.5, 0.6, 0.95), dk)
 	sun.light_energy = lerpf(1.35, 0.12, dk)
+	# the weather: cloud dims the sun and softens the shadows, rain greys everything and closes in the fog
+	var wx: Dictionary = Game.wx
+	var cloud: float = wx.cloud
+	var rain: float = wx.rain
+	var heavy := clampf((cloud - 0.3) / 0.6, 0.0, 1.0)
+	sun.light_energy *= 1.0 - heavy * 0.6 - rain * 0.2
+	sun.shadow_opacity = 1.0 - heavy * 0.55
 	# the sky: blue by day, sunset colours low down at dawn and dusk, deep navy with stars at night
 	var dusk := (1.0 - warm) * (1.0 - dk)
-	sky_mat.set_shader_parameter("top_col", Color("#3a86d4").lerp(Color("#3d5a8f"), dusk * 0.5).lerp(Color("#050b1c"), dk))
-	sky_mat.set_shader_parameter("horizon_col", Color("#bfe0f2").lerp(Color("#f0a070"), dusk * 0.7).lerp(Color("#14203c"), dk))
 	sky_mat.set_shader_parameter("glow_col", Color("#ffd9a0").lerp(Color("#ff8a4a"), dusk))
 	sky_mat.set_shader_parameter("night", dk)
+	var grey := clampf(heavy * 0.6 + rain * 0.4, 0.0, 1.0)
+	sky_mat.set_shader_parameter("top_col", Color("#3a86d4").lerp(Color("#3d5a8f"), dusk * 0.5).lerp(Color("#56616b"), grey * (1.0 - dk)).lerp(Color("#050b1c"), dk))
+	sky_mat.set_shader_parameter("horizon_col", Color("#bfe0f2").lerp(Color("#f0a070"), dusk * 0.7 * (1.0 - heavy)).lerp(Color("#7d878f"), grey * (1.0 - dk)).lerp(Color("#14203c"), dk))
+	sky_mat.set_shader_parameter("cloud_cover", lerpf(0.3, 1.0, cloud))
+	sky_mat.set_shader_parameter("storm", clampf(heavy * 0.7 + rain * 0.5, 0.0, 1.0))
+	sky_mat.set_shader_parameter("flash", weather.flash if weather else 0.0)
 	# at night the light mostly comes from the lamps and windows, so the ambient goes right down
-	env.ambient_light_energy = lerpf(0.42, 0.12, dk)
+	env.ambient_light_energy = lerpf(0.42, 0.12, dk) * (1.0 - rain * 0.15)
+	if weather: env.ambient_light_energy += weather.flash * weather.flash * 1.6
 	# under the culvert roof it's dark whatever the time: bring a flashlight
 	drain_dark = move_toward(drain_dark, 1.0 if player and Drain.inside(player.tile_pos()) else 0.0, dt * 1.5)
 	env.ambient_light_energy *= lerpf(1.0, 0.12, drain_dark)
 	env.ambient_light_sky_contribution = lerpf(0.5, 0.8, dk)
-	env.fog_light_color = Color("#cfe6f2").lerp(Color("#0c1428"), dk)
-	env.tonemap_exposure = lerpf(0.95, 1.3, dk)
+	env.fog_light_color = Color("#cfe6f2").lerp(Color("#7a858d"), grey).lerp(Color("#0c1428"), dk)
+	env.fog_density = 0.0009 + rain * 0.009 + heavy * 0.0012
+	# morning mist lying low over the water
+	env.fog_height = 0.05
+	env.fog_height_density = mist * 2.2
+	env.fog_light_color = env.fog_light_color.lerp(Color("#e4ebee"), mist * 0.75 * (1.0 - dk * 0.6))
+	env.tonemap_exposure = lerpf(0.95, 1.3, dk) * (1.0 - grey * 0.22 * (1.0 - dk))
 	night_t -= dt
 	if night_t <= 0:
 		night_t = 0.5
 		town.update_night(Game.darkness(), player.global_position if player else Vector3.ZERO)
 		town.water_mat.set_shader_parameter("night", dk)
+		town.water_mat.set_shader_parameter("rain", rain)
+		wet = Weather.wetness(int(Game.S.day), h)
+		mist = Weather.mist(int(Game.S.day), h)
+		for m in town.ground_mats: m.set_shader_parameter("wet", wet)
+	# the king tide rises over Low Street from 9:30 and goes back down by 2:30
+	var fl := Game.flood_level()
+	town.flood.visible = fl > 0.0
+	if fl > 0.0: town.flood.position.y = Town3D.FLOOD_Y * fl - 0.002
 
 ## Saves the game, with where you're standing (only when you're not mid-cast, so you never load up
 ## holding a fish that isn't there).
@@ -297,6 +328,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	_apply_time(dt)
+	var cam := get_viewport().get_camera_3d()
+	weather.update(dt, cam.global_position if cam else player.global_position, player.global_position, lous.inside(player.tile_pos()) or Drain.inside(player.tile_pos()))
 	var f := fishing
 	boats.update()
 	drain.update()

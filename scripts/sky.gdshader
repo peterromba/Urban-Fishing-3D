@@ -6,6 +6,8 @@ uniform vec3 horizon_col : source_color = vec3(0.75, 0.88, 0.95);
 uniform vec3 glow_col : source_color = vec3(1.0, 0.75, 0.5);
 uniform float night = 0.0;
 uniform float cloud_cover = 0.45;
+uniform float storm = 0.0;   // how dark and heavy the clouds are
+uniform float flash = 0.0;   // lightning
 
 float h31(vec3 p) {
 	p = fract(p * 0.1031);
@@ -53,7 +55,10 @@ void sky() {
 		float n = fbm(uv * 1.6);
 		float c = smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + 0.3, n) * smoothstep(0.02, 0.2, d.y);
 		vec3 ccol = mix(vec3(1.0), glow_col, 0.25 * pow(1.0 - up, 2.0)) * mix(1.0, 0.18, night);
+		ccol *= mix(1.0, 0.42 + 0.25 * n, storm);
+		ccol += vec3(0.7, 0.75, 0.95) * flash * c;
 		col = mix(col, ccol, c * 0.85);
 	}
+	col += vec3(0.25, 0.27, 0.35) * flash;
 	COLOR = col;
 }

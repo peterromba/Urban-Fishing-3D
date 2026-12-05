@@ -4,12 +4,12 @@ extends Node3D
 ## twitch, nibble, bite, and the reel fight. The rules are the 2D game's fishing.gd, ported as closely
 ## as possible and still worked out in 2D tile units on the water's surface; only the drawing is new.
 ## Manholes are in too: pry a cover up with Lou's pry bar and fish the sewer from the street.
-## Left out for now: the king tide, bridge shade and home-made lures.
+## Left out for now: bridge shade and home-made lures.
 
 signal landed(c: Dictionary)
 signal message(text: String)
 
-const SHCOUNT := { 1: 5, 2: 16, 3: 6, 4: 4, 5: 5, 6: 6, 9: 12, 10: 6, 11: 6, 12: 7, 13: 10, 14: 24, 15: 18, 16: 6, 17: 5 }
+const SHCOUNT := { 1: 5, 7: 7, 2: 16, 3: 6, 4: 4, 5: 5, 6: 6, 9: 12, 10: 6, 11: 6, 12: 7, 13: 10, 14: 24, 15: 18, 16: 6, 17: 5 }
 const BAND := [0.22, 0.82]
 const MINR := 1.2
 const MAXR := 5.6        # how far the garage-sale rod casts, in tiles
@@ -106,6 +106,9 @@ func _ready() -> void:
 				var r: int = Town.region[i]
 				if not regtiles.has(r): regtiles[r] = []
 				regtiles[r].append(Vector2i(x, y))
+			if Town.floodable[i]:
+				if not regtiles.has(7): regtiles[7] = []
+				regtiles[7].append(Vector2i(x, y))
 			if is_manhole_tile(x, y): manholes.append(Vector2(x + 0.5, y + 0.5))
 	_build_fx()
 	_build_manholes()
@@ -170,12 +173,20 @@ func _build_manholes() -> void:
 	hm.material = hmat
 	var h := MeshInstance3D.new(); h.mesh = hm; h.position.y = 0.035; hole.add_child(h)
 	var cv := MeshInstance3D.new(); cv.mesh = cm; cv.position = Vector3(0.7, 0.04, 0.2); hole.add_child(cv)
-func is_water(p: Vector2) -> bool: return Town.is_water_t(Town.t_at(floori(p.x), floori(p.y)))
+## Low Street on the king tide: a few inches of bay water over the road, with fish in it.
+func flooded_at(x: int, y: int) -> bool: return Town.inb(x, y) and Town.floodable[Town.idx(x, y)] and Game.flooded()
+func is_water(p: Vector2) -> bool:
+	var x := floori(p.x)
+	var y := floori(p.y)
+	return Town.is_water_t(Town.t_at(x, y)) or flooded_at(x, y)
 func region_at(p: Vector2) -> int:
 	var x := floori(p.x)
 	var y := floori(p.y)
 	if not Town.inb(x, y): return 0
-	return Town.region[Town.idx(x, y)]
+	return 7 if flooded_at(x, y) else Town.region[Town.idx(x, y)]
+## The height of the water's surface at p: the flood over Low Street, or the town's water level.
+func surf(p: Vector2) -> float:
+	return Town3D.FLOOD_Y * Game.flood_level() if flooded_at(floori(p.x), floori(p.y)) else WL
 
 func near_water() -> bool:
 	var pp := ppos()
@@ -290,13 +301,15 @@ func bounce(s: Dictionary, heading: Vector2) -> void:
 
 func update_shadows(dt: float) -> void:
 	var band := Game.time_band()
+	var flood := Game.flooded()
 	for reg in SHCOUNT:
+		if reg == 7 and not flood: continue
 		var n := 0
 		for s in shadows:
 			if s.reg == reg and not s.leaving: n += 1
 		if n < SHCOUNT[reg] and randf() < dt * (3.0 if n < SHCOUNT[reg] / 2 else 0.5): spawn_shadow(reg)
 	for s in shadows:
-		if s.fish.has("t") and not (band in s.fish.t): s.leaving = true
+		if (s.fish.has("t") and not (band in s.fish.t)) or (s.reg == 7 and not flood): s.leaving = true
 		s.fade = s.fade - dt * 0.6 if s.leaving else minf(1.0, s.fade + dt * 0.5)
 		s.spook -= dt; s.wary -= dt
 		s.wob += dt * (14.0 if s.spook > 0 or s.hooked else 5.0)
@@ -571,7 +584,7 @@ func update(dt: float) -> void:
 					if s.pos.distance_to(bob) > R: continue
 					var lk: float = float(lp[0])
 					if s.fish.get("legend", false): lk = minf(lk, 1.0)
-					var rate: float = (0.22 if s.fish.get("legend", false) else 0.45 if s.fish.pull > 0.6 else 0.85) * lk * Game.bait_mul(s.fish) * (1.0 if quiet else 0.6)
+					var rate: float = (0.22 if s.fish.get("legend", false) else 0.45 if s.fish.pull > 0.6 else 0.85) * lk * Game.bait_mul(s.fish) * (1.0 if quiet else 0.6) * (1.0 + 0.7 * Game.wx.rain)
 					if randf() < rate * dt: s.go = true; target = s; break
 				if target == null and wait_t > 14 and randf() < dt * 0.25:
 					# something you can't see down there: junk, or a small fish
@@ -899,7 +912,7 @@ func ripple(p: Vector2, size: float) -> void:
 	ripples.append({ "p": p, "life": 0.0, "max": 1.2 + size * 0.6, "size": size })
 
 func _burst(p: Vector2, size: float) -> void:
-	particles.global_position = w3(p, WL + 0.02)
+	particles.global_position = w3(p, surf(p) + 0.02)
 	particles.amount = int(14 + size * 30)
 	particles.initial_velocity_max = 2.0 + size * 2.5
 	particles.restart(); particles.emitting = true
@@ -912,7 +925,7 @@ func _bob3(now: float) -> Vector3:
 	elif state == "nibble": dip = -maxf(0, sin(now * 24)) * 0.06
 	elif state == "tap": dip = -sin(clampf(t / maxf(nib, 0.01), 0.0, 1.0) * PI) * 0.08
 	elif state == "bite" or state == "fake": dip = -0.16 + sin(now * 30) * 0.03
-	return w3(b, WL + dip + sin(now * 1.7 + b.x) * 0.015)
+	return w3(b, surf(b) + dip + sin(now * 1.7 + b.x) * 0.015)
 
 func _draw_3d(dt: float) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
@@ -924,7 +937,7 @@ func _draw_3d(dt: float) -> void:
 		n.visible = not hidden and s.fade > 0.02
 		if not n.visible: continue
 		var l: float = s.len * TS
-		n.position = w3(s.pos, WL - 0.1 - minf(0.15, l * 0.08))
+		n.position = w3(s.pos, surf(s.pos) - 0.06 if s.reg == 7 else WL - 0.1 - minf(0.15, l * 0.08))
 		n.rotation = Vector3(0, -s.dir + sin(s.wob) * 0.12, 0)
 		n.scale = Vector3(l, l, l)
 		var al: float = 0.9 * s.fade * (0.65 if dk > 0.3 else 1.0)
@@ -946,12 +959,12 @@ func _draw_3d(dt: float) -> void:
 		r.life += dt
 		var u: float = r.life / r.max
 		if not have: fx_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES); have = true
-		_ring(fx_mesh, w3(r.p, WL + 0.03), (0.15 + u * 1.3) * (0.6 + r.size), 0.035, Color(1, 1, 1, 0.55 * (1.0 - u)))
+		_ring(fx_mesh, w3(r.p, surf(r.p) + 0.03), (0.15 + u * 1.3) * (0.6 + r.size), 0.035, Color(1, 1, 1, 0.55 * (1.0 - u)))
 	# a faint shimmer round a legend's shadow
 	for s in shadows:
 		if s.fish.get("legend", false) and s.fade > 0.5 and not s.hooked and s.pos.distance_to(ppos()) < 30:
 			if not have: fx_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES); have = true
-			_ring(fx_mesh, w3(s.pos, WL + 0.03), s.len * TS * 0.7, 0.04, Color(1, 1, 1, 0.12 + 0.08 * sin(now * 2.2)))
+			_ring(fx_mesh, w3(s.pos, surf(s.pos) + 0.03), s.len * TS * 0.7, 0.04, Color(1, 1, 1, 0.12 + 0.08 * sin(now * 2.2)))
 	if state == "power":
 		if not have: fx_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES); have = true
 		_draw_aim(now)
@@ -974,7 +987,7 @@ func _draw_3d(dt: float) -> void:
 		var flen := FishModels.show_len(fish, fw)
 		var dir2: float = (bob - ppos()).angle() + ang * 0.8
 		var tw := sin(now * (14.0 if style != "thrasher" else 24.0)) * 0.35 * clampf(tension, 0.2, 1.0)
-		var pos := w3(bob, WL - 0.04)   # its back just breaking the surface
+		var pos := w3(bob, surf(bob) - 0.04)   # its back just breaking the surface
 		var tilt := 0.0
 		if move == "air":
 			# the fish clears the water in an arc, curling as it shakes its head, then falls back in
@@ -1024,7 +1037,7 @@ func _shade_tags(dk: float) -> void:
 				l.outline_size = 12; l.modulate = Color("#ffe3a3") if s.fish.get("legend", false) else Color.WHITE
 				l.text = String(s.fish.n) + ("  ★" if s.fish.get("legend", false) else "")
 				add_child(l); shade_labels[s.node] = l
-			l.position = w3(s.pos, WL + 0.55)
+			l.position = w3(s.pos, surf(s.pos) + 0.55)
 			keep[s.node] = true
 	for k in shade_labels.keys():
 		if not keep.has(k):
@@ -1045,7 +1058,7 @@ func _draw_aim(now: float) -> void:
 	var pp := ppos()
 	var d := MINR + power * (reach() - MINR)
 	var l := pp + Vector2.from_angle(aim) * d
-	var y := WL + 0.04
+	var y := surf(l) + 0.04
 	# the reach arc
 	var arc := []
 	for i in 21:
@@ -1062,7 +1075,7 @@ func _draw_aim(now: float) -> void:
 	_ring(fx_mesh, w3(l, y), (0.28 if ok else 0.38) * TS * 0.6, 0.09, Color("#8fd19e") if ok else Color(1, 1, 1, 0.95))
 	# the flight: a dashed arc from the rod up and out to the landing spot
 	var r := player.rod_tip()
-	var e := w3(l, WL)
+	var e := w3(l, surf(l))
 	var mid := (r + e) / 2 + Vector3(0, 2.2, 0)
 	var cam := get_viewport().get_camera_3d()
 	for i in 12:

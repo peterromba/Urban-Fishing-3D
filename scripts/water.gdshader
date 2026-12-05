@@ -5,11 +5,31 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
 
 uniform float night = 0.0;
+uniform float rain = 0.0;   // raindrop rings on the surface
 varying vec3 wpos;
 varying vec4 vcol;
 
 float wave(vec2 p, float t) {
 	return sin(p.x * 0.9 + t * 1.3) * 0.5 + sin(p.y * 1.3 - t * 1.1) * 0.5 + sin((p.x + p.y) * 2.1 + t * 2.0) * 0.25;
+}
+
+float h21(vec2 p) {
+	p = fract(p * vec2(0.1031, 0.1030));
+	p += dot(p, p.yx + 33.33);
+	return fract((p.x + p.y) * p.x);
+}
+
+// raindrops: in each cell a drop lands now and then and a ring spreads out; returns a sideways tilt
+vec2 drops(vec2 p, float t) {
+	vec2 c = floor(p);
+	vec2 f = fract(p);
+	vec2 at = vec2(h21(c + 3.1), h21(c + 7.7)) * 0.6 + 0.2;
+	float ph = fract(t * (0.8 + 0.6 * h21(c)) + h21(c + 1.9));
+	vec2 dv = f - at;
+	float d = length(dv) + 1e-4;
+	float r = ph * 0.4;
+	float ring = sin((d - r) * 70.0) * smoothstep(0.05, 0.0, abs(d - r)) * (1.0 - ph);
+	return dv / d * ring;
 }
 
 void vertex() {
@@ -32,6 +52,10 @@ void fragment() {
 	float hx = wave(wpos.xz * 3.0 + vec2(e, 0.0), TIME * 1.6);
 	float hz = wave(wpos.xz * 3.0 + vec2(0.0, e), TIME * 1.6);
 	vec3 n = normalize(vec3((h0 - hx) * 0.6, 1.0, (h0 - hz) * 0.6));
+	if (rain > 0.01) {
+		vec2 rp = (drops(wpos.xz * 2.2, TIME) + drops(wpos.xz * 2.2 + 0.5, TIME + 0.37)) * rain * 0.5;
+		n = normalize(n + vec3(rp.x, 0.0, rp.y));
+	}
 	NORMAL = (VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = mix(col, vec3(0.6, 0.78, 0.88), fres * 0.18) * (1.0 - night * 0.55);
