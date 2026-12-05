@@ -21,6 +21,13 @@ var card_body: Label
 var help: PanelContainer
 var journal: PanelContainer
 var journal_text: Label
+var journal_page := 0    # 0 the fish, 1 the Gazette
+# the Gazette pop-up: a strip of newsprint under the goals, one headline at a time
+var toast: PanelContainer
+var toast_mast: Label
+var toast_head: Label
+var toast_q: Array = []
+var toast_t := 0.0
 var font_big := 30
 var cpm := 0.0         # the Geiger counter's reading, 0 when you don't have one
 
@@ -39,7 +46,7 @@ func _ready() -> void:
 	meter = Control.new(); meter.set_anchors_preset(Control.PRESET_FULL_RECT); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	meter.draw.connect(_draw_meter); root.add_child(meter)
 	_build_card(root)
-	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nK   launch or land your kayak or skiff at a canal, the river or the bay\n    (Lou sells the kayak, the marina on the bay sells the skiff)\nF on a manhole cover (with Lou's pry bar)   fish the sewer from the street\nThe storm drain grate needs a flashlight and waders from Lou's\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal · H   this help\nF10 twice   start a new game (the game saves by itself)")
+	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nK   launch or land your kayak or skiff at a canal, the river or the bay\n    (Lou sells the kayak, the marina on the bay sells the skiff)\nF on a manhole cover (with Lou's pry bar)   fish the sewer from the street\nThe storm drain grate needs a flashlight and waders from Lou's\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal (twice for the Gazette) · H   this help\nF10 twice   start a new game (the game saves by itself)")
 	help.visible = true
 	get_tree().create_timer(14.0).timeout.connect(func(): help.visible = false)
 	journal = _panel(root, "")
@@ -49,6 +56,36 @@ func _ready() -> void:
 	goals.anchor_left = 1; goals.anchor_right = 1; goals.offset_left = -620; goals.offset_right = -18; goals.offset_top = 12
 	goals.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; goals.add_theme_color_override("font_color", Color("#ffe3a3"))
 	shop = Shop.new(); root.add_child(shop)
+	_build_toast(root)
+	Game.news.connect(func(text: String, mast: String): toast_q.append([text, mast]))
+
+func _build_toast(root: Control) -> void:
+	toast = PanelContainer.new()
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color("#f4efe4"); sb.border_color = Color("#1d3b4f"); sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6); sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 8; sb.content_margin_bottom = 10
+	sb.shadow_color = Color(0, 0, 0, 0.3); sb.shadow_size = 6
+	toast.add_theme_stylebox_override("panel", sb)
+	toast.anchor_left = 1; toast.anchor_right = 1; toast.offset_left = -400; toast.offset_right = -18; toast.offset_top = 104
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); toast.add_child(v)
+	toast_mast = Label.new(); toast_mast.add_theme_font_size_override("font_size", 12); toast_mast.add_theme_color_override("font_color", Color("#e2583e")); v.add_child(toast_mast)
+	var rule := ColorRect.new(); rule.color = Color("#1d3b4f"); rule.custom_minimum_size = Vector2(0, 2); v.add_child(rule)
+	toast_head = Label.new(); toast_head.add_theme_font_size_override("font_size", 19); toast_head.add_theme_color_override("font_color", Color("#1d3b4f"))
+	toast_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; toast_head.custom_minimum_size = Vector2(350, 0); v.add_child(toast_head)
+	toast.visible = false
+	root.add_child(toast)
+
+## One Gazette headline at a time, for six seconds each, sliding in from the right.
+func _update_toast(dt: float) -> void:
+	toast_t -= dt
+	if toast_t <= 0.0 and not toast_q.is_empty():
+		var n: Array = toast_q.pop_front()
+		toast_head.text = n[0]; toast_mast.text = n[1]; toast_t = 6.0
+		Sound.play("ui_click", -10.0)
+	toast.visible = toast_t > 0.0 and not shop.visible and not card.visible
+	var k := clampf(minf(6.0 - toast_t, toast_t) * 3.0, 0.0, 1.0)
+	toast.modulate.a = k
+	toast.offset_left = -400 + (1.0 - k) * 60.0; toast.offset_right = -18 + (1.0 - k) * 60.0
 
 func _label(parent: Control, size: int) -> Label:
 	var l := Label.new()
@@ -130,20 +167,33 @@ func say(text: String, secs := 3.5) -> void:
 	msg.text = text; msg_t = secs
 
 func toggle_help() -> void: help.visible = not help.visible; journal.visible = false
+## J: the fish you've caught, J again: the Gazette, J again: closed.
 func toggle_journal() -> void:
-	journal.visible = not journal.visible; help.visible = false
+	help.visible = false
+	if not journal.visible: journal.visible = true; journal_page = 0
+	elif journal_page == 0: journal_page = 1
+	else: journal.visible = false; return
+	if journal_page == 1:
+		var g := ["THE PORT MULLET GAZETTE\n"]
+		for n in Game.S.news.slice(0, 12): g.append("Day %d   %s" % [int(n.day), n.text])
+		if Game.S.news.is_empty(): g.append("Nothing newsworthy yet. Give it time.")
+		g.append("\n[J] close")
+		journal_text.text = "\n".join(g)
+		return
 	var lines := ["Journal  ·  %d caught, worth %s\n" % [Game.S.caught, Game.money(Game.S.worth)]]
 	var names: Array = Game.S.journal.keys(); names.sort()
 	for n in names:
 		var j: Dictionary = Game.S.journal[n]
 		lines.append("%s%s   ×%d   best %s lb" % ["★ " if j.legend else "", n, j.n, _lb(j.w)])
 	if names.is_empty(): lines.append("Nothing yet. Go catch something!")
+	lines.append("\n[J] the Gazette")
 	journal_text.text = "\n".join(lines)
 
 func _process(dt: float) -> void:
 	msg_t -= dt
 	msg.modulate.a = clampf(msg_t, 0.0, 1.0)
 	if card.visible: card_pivot.rotation.y += dt * 0.8
+	_update_toast(dt)
 	var spot_name := ""
 	if fishing.player and fishing.near_water():
 		var p := fishing.ppos()

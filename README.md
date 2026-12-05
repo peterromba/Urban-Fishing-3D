@@ -23,7 +23,7 @@ It uses the Forward+ renderer, so it needs a graphics card with Vulkan (almost a
 | Reel your line in | Backspace | B |
 | Switch bait | B | X |
 | Launch or land your kayak or skiff | K | Y |
-| Journal | J | Back |
+| Journal (twice for the Gazette) | J | Back |
 | Help | H | |
 | Full screen | F11 | |
 
@@ -40,13 +40,14 @@ It uses the Forward+ renderer, so it needs a graphics card with Vulkan (almost a
 - **The kayak and the skiff** (`scripts/boats.gd`, from the 2D game): buy the kayak at Lou's for $120 and launch it with K from the edge of Mullet Canal, the Back Canal, the downtown river or the bay. Paddle the canals, lie back to slip under the bridges and fish from the water. The marina on the bay sells the COFFEE CAN, a 16-foot skiff with an outboard ($450). It waits in the first slip, and it's the only boat that can go past the red and green channel markers to Offshore, where the mahi, kingfish, tuna, sailfish and sharks are. The kayak can't take the open ocean and the skiff can't fit up the power station's outflow. Boats stay where you leave them, and if you're far from yours, a marina hand or someone from Lou's brings it over for $25 or $10. The marina also sells frozen squid, the big-game rod and a marine cooler.
 - **Lou's gear and what it opens up** (`scripts/drain.gd`, from the 2D game): Lou also sells a camera ($40), flashlight ($20), waders ($60), Geiger counter ($35) and pry bar ($15), and the marina sells polarized sunglasses ($55). With the flashlight and waders the grate into the storm drain under the office park swings open, and you can wade into the dark culvert and fish the Storm Drain by your flashlight. The pry bar lifts the manhole covers on the roads (F next to one) to fish the sewer, where the eels and whatever else lives down there bite. The Geiger counter ticks louder near the power station's warm water and shows your dose (waders halve it). The sunglasses name the fish shadows near you by day. The flashlight also comes on by itself after dark.
 - **Lou's fish stories**: tell Lou about your last catch at the counter ("Tell a story"): straight, rounded up or full Florida. The bigger the story the more rep if he buys it, and a photo from the camera makes him likelier to. Rep also comes from keeping fish and filling his orders.
+- **The Port Mullet Gazette**, from the 2D game: headlines pop up at the top right when something happens (each story chapter, a legend landed, a mutant from the outflow, a Slam result or the Slam the day before, a new boat, a Full Florida story the regulars bought, the odd filled order), and press J twice for the Gazette page with the latest twelve.
 - **Saving**: the game saves by itself (when a fish goes in the cooler, when you buy or sell, every 30 seconds and when you quit) and carries on where you left off: money, gear, cooler, journal, the day and time, and where you were standing. F10 twice starts a new game. The save is `user://save.json` (on Windows, `%APPDATA%\Godot\app_userdata\Urban Fishing 3D`); the test scenes use their own file.
 - **The look**: pastel stucco houses with shingled gable roofs, porches, doors and chimneys; office and glass towers with real window rows that light up at night; paving, asphalt, lane lines, sand and dock planks drawn by shaders (`scripts/building.gdshader`, `scripts/ground.gdshader`); a sky with clouds, sunsets, stars and a moon (`scripts/sky.gdshader`); and street lamps that light the road at night.
 - **The 2D game's fish data, sounds and day/night clock**: all 17 Port Mullet spots and their fish (some only bite at night or at dawn and dusk), bait preferences, catch values and the journal.
 
 ## Not in it yet
 
-The Gazette and the Wall of Fame, the other shops and buyers, gear for things that aren't built yet, home-made lures, boat traffic, the king tide, cars and weather. The other two towns aren't built.
+The Wall of Fame, the Gazette's weather and king-tide headlines, the other shops and buyers, gear for things that aren't built yet, home-made lures, boat traffic, the king tide, cars and weather. The other two towns aren't built.
 
 ## Files
 

@@ -66,6 +66,12 @@ const ACT2 := [
 		"done": "You come in with a photo of Old Glory next to the COFFEE CAN, and you let her go. Trent's live broadcast is forty minutes of empty ocean. Lou wins $1,000 betting against him at the VFW and gives it all to you." },
 ]
 
+## The Gazette's front page after each chapter (from the 2D game).
+const SAGA_NEWS := ["", "Developer Seen Leaving Bait Shop; Lou Calls Him 'A Polo Shirt With Legs'", "Maple Park's 'Old Whiskers' Caught at Last; Bait Shop Sells Out",
+	"HOA Board President Caught, Released; Board 'Will Be Reviewing This'", "University Scientist Pays Cash for 'Normal Fish, Totally Normal'", "Bait Shop Pays Off Its Note; Developer 'Weirdly Upset'"]
+const ACT2_NEWS := ["", "Bait Shop Takes Downtown Pier 'By Storm,' Says Bait Shop", "Marlowe Tower Arowana Caught on Camera by Local Angler; Trent Marlowe 'Considering Options'",
+	"Lou's Bait & Tackle Buys Boat, Names It After Coffee Can", "Local Angler Beats TV Star at Mullet Bay Slam; TV Star Blames 'Humidity'"]
+
 static func fresh_state() -> Dictionary:
 	return { "saga": { "ch": 0, "done": false, "paid_ch": 0, "left": DEBT, "finished": false, "fin_day": 0 },
 		"act2": { "ch": 0, "done": false, "since": 0, "finished": false }, "trophies": [], "tour": {},
@@ -110,6 +116,10 @@ static func on_catch(c: Dictionary) -> void:
 	if not a.is_empty() and not Game.S.act2.done:
 		if (a.kind == "catch" and c.n == a.fish) or (a.kind == "spot" and int(c.spot) == int(a.spot) and not c.junk): _complete("act2")
 	Game.S.stats.catches += 1
+	if c.get("mutant", false) and not Game.S.get("mutant_news", false):
+		Game.S.mutant_news = true
+		Game.add_news(["Three-Eyed Fish Reported in Power Station Outflow; Plant 'Looking Into It'", "Angler Lands Fish That 'Looked Back at Him Twice'"].pick_random())
+	if c.legend: Game.add_news("Local Angler Lands %d-lb '%s' at %s" % [roundi(c.w), c.n, Game.spots[int(c.spot)].name])
 	if Game.darkness() > 0.3: Game.S.stats.night += 1
 
 static func check() -> void:
@@ -150,7 +160,9 @@ static func _saga_scene() -> Array:
 	S.ch = prev + 1; S.done = false; S.paid_ch = 0
 	if int(S.ch) >= SAGA.size():
 		S.finished = true; S.fin_day = Game.S.day
-	elif int(S.ch) == 5 and int(S.left) <= 0: S.done = true
+		Game.add_news("Developer Tears Up Bait Shop's Note, Moves to Ohio; Lou 'Not Surprised'")
+	else: Game.add_news(SAGA_NEWS[prev])
+	if int(S.ch) == 5 and int(S.left) <= 0: S.done = true
 	Game.save_game()
 	return _card(prev, 0 if S.finished else int(S.ch))
 
@@ -182,8 +194,12 @@ static func _act2_scene() -> Array:
 	if c.has("reward"): Game.S.cash += int(c.reward)
 	if c.has("rep"): Game.S.rep += int(c.rep)
 	A.ch = prev + 1; A.done = false; A.since = Game.S.day
-	if int(A.ch) >= ACT2.size(): A.finished = true
-	else: check()    # Sea Legs is done already if you bought the skiff before
+	if int(A.ch) >= ACT2.size():
+		A.finished = true
+		Game.add_news("REEL DEAL Cancelled; Former Host Now Works the Shrimp Tank at Lou's")
+	else:
+		Game.add_news(ACT2_NEWS[prev])
+		check()    # Sea Legs is done already if you bought the skiff before
 	Game.save_game()
 	return _act2_card(prev, 0 if A.finished else int(A.ch))
 
@@ -397,6 +413,8 @@ static func weigh_in() -> Array:
 	var rep: int = [0, 15, 6, 3, 0, 0][int(ts.place)]
 	Game.S.cash += prize; Game.S.rep += rep
 	if int(ts.place): Game.S.trophies.append({ "day": Game.S.day, "fmt": fmt, "place": ts.place, "v": me })
+	if int(ts.place) == 1: Game.add_news(["Local Angler Beats TV Star at Mullet Bay Slam; Trent Marlowe Blames 'Humidity'", "Upset at the Marina: Trent Marlowe Finishes Behind Guy With a Garage-Sale Cooler"].pick_random())
+	else: Game.add_news("%s Wins Mullet Bay Slam; Local Angler Finishes %s" % [rows[0].n, ordinal(place)])
 	check(); Game.save_game()
 	var p := int(ts.place)
 	var out := [["h3", "Mullet Bay Slam · day %d · %s" % [int(Game.S.day), TFMT[fmt][0]]], ["h2", "You won the Slam!" if p == 1 else "You finished " + ordinal(p) if p else "Nothing to weigh"]]
