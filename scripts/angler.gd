@@ -183,11 +183,14 @@ func _ready() -> void:
 	_mesh(head, _sph(0.02), _mat("#d39a7a", 0.6), Vector3(0, 0.049, -0.089), Vector3.ZERO, Vector3(0.8, 0.22, 0.4))              # lower lip
 	# short hair round the back and sides, showing under the cap
 	var hair := _mat("#5d4331", 0.95)
-	_mesh(head, _loft([[0.055, 0.066, 0.001, 0.055, 0.0, 0.03], [0.09, 0.0835, 0.001, 0.066, 0.0, 0.03], [0.14, 0.0855, 0.001, 0.076, 0.0, 0.03], [0.2, 0.082, 0.001, 0.073, 0.0, 0.03], [0.23, 0.055, 0.001, 0.05, 0.0, 0.03]], 20, 2.15), hair, Vector3.ZERO)
+	_mesh(head, _loft([[0.055, 0.066, 0.001, 0.05, 0.0, 0.03], [0.09, 0.0825, 0.001, 0.063, 0.0, 0.03], [0.14, 0.0845, 0.001, 0.0725, 0.0, 0.03], [0.16, 0.084, 0.001, 0.072, 0.0, 0.03]], 20, 2.15), hair, Vector3.ZERO)
 	for sx in [-1, 1]: _mesh(head, _box(Vector3(0.004, 0.04, 0.016)), hair, Vector3(0.081 * sx, 0.135, -0.014))                   # sideburns
 	# Lou's cap: a ball cap with a curved bill and a button on top
 	var red := _mat("#e2583e", 0.8)
-	_mesh(head, _loft([[0.166, 0.088, 0.103, 0.107], [0.2, 0.087, 0.099, 0.104], [0.232, 0.07, 0.076, 0.085], [0.252, 0.04, 0.042, 0.048], [0.26, 0.012, 0.014, 0.016]], 22, 2.15), red, Vector3.ZERO)
+	_mesh(head, _loft([[0.166, 0.089, 0.103, 0.109], [0.2, 0.088, 0.099, 0.106], [0.232, 0.071, 0.076, 0.087], [0.252, 0.04, 0.042, 0.05], [0.26, 0.012, 0.014, 0.016]], 22, 2.15), red, Vector3.ZERO)
+	# the cap covers the hair: its band runs back from the temples above the ears, and dips at the back of the head
+	_mesh(head, _loft([[0.17, 0.0895, 0.035, 0.129, 0.0, -0.02], [0.15, 0.089, 0.035, 0.128, 0.0, -0.02], [0.146, 0.086, 0.032, 0.124, 0.0, -0.018]], 22, 2.15), red, Vector3.ZERO)
+	_mesh(head, _loft([[0.152, 0.074, 0.001, 0.06, 0.0, 0.049], [0.134, 0.062, 0.001, 0.058, 0.0, 0.05], [0.126, 0.046, 0.001, 0.052, 0.0, 0.052]], 22, 2.15), red, Vector3.ZERO)
 	_mesh(head, _loft([[0.0, 0.08, 0.01, 0.012, 0.0, 0.0], [-0.05, 0.076, 0.012, 0.009, 0.0, 0.003], [-0.085, 0.056, 0.012, 0.006, 0.0, 0.006], [-0.1, 0.028, 0.01, 0.004, 0.0, 0.008]], 14, 2.2), _mat("#c8472f", 0.8), Vector3(0, 0.176, -0.085), Vector3(PI / 2 + 0.12, 0, 0))   # the bill
 	_mesh(head, _sph(0.01), red, Vector3(0, 0.262, 0.0))
 	flashlight = SpotLight3D.new(); flashlight.position = Vector3(0.0, 0.215, -0.13); flashlight.rotation.x = -0.3

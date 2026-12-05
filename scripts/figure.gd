@@ -81,6 +81,8 @@ static func person(o: Dictionary = {}) -> Node3D:
 	var pants_c: Color = o.get("pants", Color("#24365a"))
 	var hair_c: Color = o.get("hair", Color("#5d4331"))
 	var g: float = o.get("girth", 1.0)
+	var gw := 1.0 + (g - 1.0) * 0.45      # a heavier figure is wider too, and deeper in the chest
+	var gc := 1.0 + (g - 1.0) * 0.4
 	var skin := mat(skin_c, 0.62)
 	var shirt := mat(shirt_c)
 	var trim := mat(shirt_c.lightened(0.12))
@@ -88,12 +90,12 @@ static func person(o: Dictionary = {}) -> Node3D:
 	var shoe := mat(o.get("shoes", Color("#2b2b2b")), 0.6)
 	var p := Node3D.new()
 	var pelvis := _j(p, Vector3(0, HIP_Y, 0))
-	_m(pelvis, loft([[0.12, 0.15, 0.105 * g, 0.1 * g], [0.05, 0.16, 0.11 * g, 0.115], [-0.04, 0.166, 0.112, 0.125], [-0.11, 0.15, 0.095, 0.105]] + dome(-0.11, 0.15, 0.095, 0.105, false).slice(0, 2), 22, 2.3), pants)
-	_m(pelvis, loft([[0.085, 0.158, 0.112 * g, 0.115], [0.055, 0.162, 0.115 * g, 0.119]], 22, 2.3), mat(Color("#2b2b2b"), 0.5))   # a belt
+	_m(pelvis, loft([[0.12, 0.15 * gw, 0.105 * g, 0.1 * gc], [0.05, 0.16 * gw, 0.11 * g, 0.115 * gc], [-0.04, 0.166 * gw, 0.112 * gc, 0.125 * gc], [-0.11, 0.15 * gw, 0.095, 0.105]] + dome(-0.11, 0.15 * gw, 0.095, 0.105, false).slice(0, 2), 22, 2.3), pants)
+	_m(pelvis, loft([[0.085, 0.16 * gw, 0.114 * g, 0.117 * gc], [0.055, 0.164 * gw, 0.117 * g, 0.121 * gc]], 22, 2.3), mat(Color("#2b2b2b"), 0.5))   # a belt
 	var legs := []; var knees := []; var arms := []; var elbows := []
 	var bare: bool = o.get("shorts", false)
 	for sx in [-1, 1]:
-		var hip := _j(pelvis, Vector3(0.09 * sx, -0.02, 0))
+		var hip := _j(pelvis, Vector3(0.09 * sx * gw, -0.02, 0))
 		var knee := _j(hip, Vector3(0, -THIGH, 0))
 		if bare:
 			_m(hip, loft(dome(0.0, 0.088, 0.09, 0.095, true) + [[0.0, 0.088, 0.09, 0.095], [-0.15, 0.083, 0.086, 0.088], [-0.3, 0.081, 0.082, 0.082], [-0.302, 0.062, 0.064, 0.064]], 18), pants)
@@ -110,23 +112,25 @@ static func person(o: Dictionary = {}) -> Node3D:
 		var sole := []
 		for r in up: sole.append([r[0], float(r[1]) + 0.004, 0.006, 0.012, 0.0, 0.072])
 		_m(ankle, loft(sole, 16, 2.6), mat(Color("#1c1c1c")), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+		hip.scale = Vector3(gw, 1, gw)
 		legs.append(hip); knees.append(knee)
 	var spine := _j(pelvis, Vector3(0, 0.1, 0))
 	# the shirt, tucked in; a stouter figure carries it in front
-	var torso := [[-0.03, 0.158, 0.112 * g, 0.108], [0.03, 0.156, 0.108 * g * g, 0.1], [0.12, 0.153, 0.11 * g * g, 0.098], [0.25, 0.16, 0.12 * g, 0.105], [0.36, 0.165, 0.125, 0.11], [0.43, 0.164, 0.12, 0.108]]
+	var torso := [[-0.03, 0.158 * gw, 0.112 * g, 0.108 * gc], [0.03, 0.156 * gw, 0.108 * g * g, 0.1 * gc], [0.12, 0.153 * gw, 0.11 * g * g, 0.098 * gc], [0.25, 0.16 * gw, 0.12 * g * gc, 0.105 * gc], [0.36, 0.165 * gc, 0.125 * gc, 0.11 * gc], [0.43, 0.164 * gc, 0.12 * gc, 0.108 * gc]]
 	_m(spine, loft(torso, 24, 2.35), shirt)
 	var chest := _j(spine, Vector3(0, 0.42, 0))
-	_m(chest, loft([[-0.11, 0.168, 0.123, 0.11], [-0.05, 0.185, 0.118, 0.108], [-0.01, 0.18, 0.105, 0.1], [0.02, 0.14, 0.085, 0.088], [0.045, 0.095, 0.068, 0.074], [0.06, 0.068, 0.06, 0.066]], 24, 2.3), shirt)
+	_m(chest, loft([[-0.11, 0.168 * gc, 0.123 * gc, 0.11 * gc], [-0.05, 0.185 * gc, 0.118 * gc, 0.108 * gc], [-0.01, 0.18 * gc, 0.105 * gc, 0.1 * gc], [0.02, 0.14, 0.085, 0.088], [0.045, 0.095, 0.068, 0.074], [0.06, 0.068, 0.06, 0.066]], 24, 2.3), shirt)
 	for sx in [-1, 1]:
 		_m(chest, _box(Vector3(0.075, 0.012, 0.05)), trim, Vector3(0.045 * sx, 0.055, -0.07), Vector3(0.75, 0, -0.35 * sx))   # collar
+	if g > 1.2: _m(chest, _sph(0.06), skin, Vector3(0, 0.1, -0.035), Vector3.ZERO, Vector3(1.05, 0.55, 0.9))   # a heavier neck under the chin
 	if o.has("apron"):
 		# a bib apron: over the chest and down past the belt, with a strap round the neck
 		var am := mat(o.apron, 0.9)
 		var ar := []
-		for r in [[-0.3, 0.14, 0.118 * g, 0.0], [-0.1, 0.15, 0.12 * g, 0.0], [0.03, 0.15, 0.108 * g * g, 0.0], [0.12, 0.148, 0.11 * g * g, 0.0], [0.25, 0.13, 0.12 * g, 0.0], [0.34, 0.1, 0.124, 0.0]]:
+		for r in [[-0.3, 0.14 * gw, 0.118 * g, 0.0], [-0.1, 0.15 * gw, 0.12 * g, 0.0], [0.03, 0.15 * gw, 0.108 * g * g, 0.0], [0.12, 0.148 * gw, 0.11 * g * g, 0.0], [0.25, 0.13 * gw, 0.12 * g * gc, 0.0], [0.34, 0.1, 0.124 * gc, 0.0]]:
 			ar.append([r[0], r[1], float(r[2]) + 0.012, 0.004, 0.0, -0.004])
 		_m(spine, loft(ar, 20, 2.6), am)
-		for sx in [-1, 1]: _m(chest, _box(Vector3(0.022, 0.2, 0.008)), am, Vector3(0.06 * sx, -0.005, -0.103), Vector3(-0.55, 0, 0.2 * sx))
+		for sx in [-1, 1]: _m(chest, _box(Vector3(0.022, 0.2, 0.008)), am, Vector3(0.06 * sx, -0.005, -0.103 * gc), Vector3(-0.55, 0, 0.2 * sx))
 	else:
 		_m(chest, _box(Vector3(0.028, 0.4, 0.006)), trim, Vector3(0, -0.2, -0.123 - (g - 1.0) * 0.05), Vector3(-0.02, 0, 0))   # the button placket
 	if o.get("badge", false):
@@ -135,7 +139,7 @@ static func person(o: Dictionary = {}) -> Node3D:
 	# the neck and head
 	_m(chest, loft([[0.02, 0.058, 0.054, 0.06], [0.08, 0.05, 0.05, 0.054, 0.0, -0.008], [0.17, 0.05, 0.05, 0.05, 0.0, -0.014]], 14), skin)
 	var head := _j(chest, Vector3(0, 0.11, -0.012))
-	head.scale = Vector3.ONE * 1.08
+	head.scale = Vector3(1.08 * (1.0 + (g - 1.0) * 0.22), 1.08, 1.08 * (1.0 + (g - 1.0) * 0.08))      # a fuller face on a heavier figure
 	var skull := [[0.012, 0.036, 0.03, 0.03, 0.0, -0.055], [0.026, 0.054, 0.046, 0.045, 0.0, -0.045], [0.048, 0.068, 0.078, 0.062, 0.0, -0.02], [0.075, 0.077, 0.097, 0.086],
 		[0.105, 0.081, 0.1, 0.095], [0.135, 0.082, 0.096, 0.1], [0.165, 0.083, 0.098, 0.102], [0.195, 0.079, 0.089, 0.098], [0.22, 0.064, 0.069, 0.08], [0.238, 0.035, 0.037, 0.045]]
 	_m(head, loft(skull, 24, 2.15), skin)
@@ -151,12 +155,17 @@ static func person(o: Dictionary = {}) -> Node3D:
 		_m(head, _box(Vector3(0.004, 0.04, 0.016)), hair, Vector3(0.081 * sx, 0.135, -0.014))                                       # sideburns
 	_m(head, _sph(0.02), mat(Color("#b0705f"), 0.6), Vector3(0, 0.058, -0.0905), Vector3.ZERO, Vector3(1.05, 0.2, 0.4))             # mouth
 	_m(head, _sph(0.02), mat(skin_c.darkened(0.04), 0.6), Vector3(0, 0.049, -0.089), Vector3.ZERO, Vector3(0.8, 0.22, 0.4))         # lower lip
-	_m(head, loft([[0.055, 0.066, 0.001, 0.055, 0.0, 0.03], [0.09, 0.0835, 0.001, 0.066, 0.0, 0.03], [0.14, 0.0855, 0.001, 0.076, 0.0, 0.03], [0.2, 0.082, 0.001, 0.073, 0.0, 0.03], [0.23, 0.055, 0.001, 0.05, 0.0, 0.03]], 20, 2.15), hair)
+	var hr := [[0.055, 0.066, 0.001, 0.05, 0.0, 0.03], [0.09, 0.0825, 0.001, 0.063, 0.0, 0.03], [0.14, 0.0845, 0.001, 0.0725, 0.0, 0.03], [0.16, 0.084, 0.001, 0.072, 0.0, 0.03]]
+	if not o.has("hat"): hr += [[0.2, 0.081, 0.001, 0.07, 0.0, 0.03], [0.23, 0.055, 0.001, 0.05, 0.0, 0.03]]
+	_m(head, loft(hr, 20, 2.15), hair)
 	if not o.has("hat"):
 		_m(head, loft([[0.17, 0.084, 0.092, 0.104], [0.2, 0.082, 0.092, 0.101], [0.228, 0.067, 0.073, 0.083], [0.244, 0.038, 0.04, 0.048]], 22, 2.15), hair)   # the top of the hair
 	else:
 		var hat := mat(o.hat, 0.8)
-		_m(head, loft([[0.166, 0.088, 0.103, 0.107], [0.2, 0.087, 0.099, 0.104], [0.232, 0.07, 0.076, 0.085], [0.252, 0.04, 0.042, 0.048], [0.26, 0.012, 0.014, 0.016]], 22, 2.15), hat)
+		_m(head, loft([[0.166, 0.089, 0.103, 0.109], [0.2, 0.088, 0.099, 0.106], [0.232, 0.071, 0.076, 0.087], [0.252, 0.04, 0.042, 0.05], [0.26, 0.012, 0.014, 0.016]], 22, 2.15), hat)
+		# the cap covers the hair: its band runs back from the temples above the ears, and dips at the back of the head
+		_m(head, loft([[0.17, 0.0895, 0.035, 0.129, 0.0, -0.02], [0.15, 0.089, 0.035, 0.128, 0.0, -0.02], [0.146, 0.086, 0.032, 0.124, 0.0, -0.018]], 22, 2.15), hat)
+		_m(head, loft([[0.152, 0.074, 0.001, 0.06, 0.0, 0.049], [0.134, 0.062, 0.001, 0.058, 0.0, 0.05], [0.126, 0.046, 0.001, 0.052, 0.0, 0.052]], 22, 2.15), hat)
 		_m(head, loft([[0.0, 0.08, 0.01, 0.012, 0.0, 0.0], [-0.05, 0.076, 0.012, 0.009, 0.0, 0.003], [-0.085, 0.056, 0.012, 0.006, 0.0, 0.006], [-0.1, 0.028, 0.01, 0.004, 0.0, 0.008]], 14, 2.2), mat((o.hat as Color).darkened(0.12), 0.8), Vector3(0, 0.176, -0.085), Vector3(PI / 2 + 0.12, 0, 0))
 	if o.has("beard"):
 		# a full beard: it follows the jaw from ear to ear and hangs a little below the chin, with a moustache over it
@@ -167,7 +176,7 @@ static func person(o: Dictionary = {}) -> Node3D:
 			_m(head, _sph(0.017), bm, Vector3(0.015 * sx, 0.07, -0.096), Vector3(0, 0, -0.3 * sx), Vector3(1.3, 0.5, 0.55))     # the moustache
 	# the arms: a short sleeve, the upper arm, a forearm and a hand
 	for sx in [-1, 1]:
-		var sh := _j(chest, Vector3(0.19 * sx, -0.05, 0))
+		var sh := _j(chest, Vector3(0.19 * sx * gc, -0.05, 0))
 		_m(sh, loft([[0.046, 0.02, 0.03, 0.03, -0.014 * sx], [0.036, 0.04, 0.046, 0.046, -0.008 * sx], [0.015, 0.052, 0.055, 0.055], [-0.02, 0.055, 0.057, 0.057], [-0.09, 0.054, 0.055, 0.055], [-0.165, 0.053, 0.053, 0.053], [-0.167, 0.043, 0.043, 0.043]], 16), shirt)
 		_m(sh, loft([[-0.1, 0.044, 0.046, 0.044], [-0.19, 0.041, 0.043, 0.041], [-UPPER, 0.036, 0.036, 0.036]] + dome(-UPPER, 0.036, 0.036, 0.036, false), 14), skin)
 		var el := _j(sh, Vector3(0, -UPPER, 0))
@@ -175,6 +184,7 @@ static func person(o: Dictionary = {}) -> Node3D:
 		# an open hand, the fingers together
 		_m(el, loft([[-FORE + 0.01, 0.024, 0.014, 0.014], [-FORE - 0.03, 0.034, 0.014, 0.014], [-FORE - 0.075, 0.032, 0.012, 0.012], [-FORE - 0.11, 0.024, 0.009, 0.009], [-FORE - 0.125, 0.012, 0.006, 0.006]], 12, 2.6), skin, Vector3.ZERO, Vector3(0, PI / 2, 0))
 		sh.rotation = Vector3(0.05, 0, 0.07 * sx); el.rotation.x = 0.18
+		sh.scale = Vector3(gc, 1, gc)
 		arms.append(sh); elbows.append(el)
 	p.set_meta("legs", legs); p.set_meta("knees", knees); p.set_meta("arms", arms); p.set_meta("elbows", elbows); p.set_meta("head", head)
 	return p

@@ -378,6 +378,9 @@ func _people_test() -> void:
 	var cs: Vector2 = main.lous.counter_spot()
 	_view(cs + Vector2(0, 0.3), -PI / 2, 0.0, -0.1, 2.6); await _wait(40); await _shot("pp-1-lou")
 	_view(cs + Vector2(0.25, 0.05), -PI / 2, 0.35, -0.02, 1.1); await _wait(20); await _shot("pp-2-lou-close")
+	var lp: Vector3 = main.lous.lou.global_position
+	var lt := Vector2(lp.x, lp.z) / Town3D.TS
+	_view(lt + Vector2(0.9, -0.25), PI, -0.5, -0.05, 2.0); await _wait(20); await _shot("pp-2b-lou-behind")
 	# a line-up by the pond: a security guard, a groundskeeper, the HOA and the dog handler, either side of you
 	var g: Guards = main.guards
 	Game.S.min = 10 * 60.0
@@ -390,6 +393,7 @@ func _people_test() -> void:
 	_view(Vector2(11.2, 16.35), PI / 2, PI, -0.05, 3.4); await _wait(30); await _shot("pp-3-lineup")
 	_view(Vector2(11.2, 16.35), PI / 2, PI + 0.5, -0.02, 1.6); await _wait(10); await _shot("pp-4-guard-close")
 	_view(Vector2(11.2, 16.35), PI / 2, PI + 1.3, -0.05, 3.2); await _wait(10); await _shot("pp-5-side")
+	_view(Vector2(11.2, 16.35), PI / 2, 0.5, -0.1, 1.8); await _wait(10); await _shot("pp-6-behind")
 
 ## The angler up close: standing, walking, running, the wind-up, the cast, holding, reeling, the fight,
 ## the lift, waders, and the face.
