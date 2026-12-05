@@ -26,6 +26,7 @@ var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ShaderMaterial
 var night_t := 0.0
+var ach_t := 0.0
 var reset_t := 0.0     # F10 pressed once: press again within 3 seconds to start over
 var catch_c := {}      # the fish on the catch card, waiting to go in the cooler or back
 
@@ -343,6 +344,8 @@ func _process(dt: float) -> void:
 	if not hud.shop.visible and not hud.card_open():
 		guards.update(dt)
 		_watch_hint()
+		ach_t += dt
+		if ach_t > 1.0: ach_t = 0.0; Story.check_ach()
 		_park()
 	if hud.shop.visible:
 		player.locked = true

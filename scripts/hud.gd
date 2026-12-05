@@ -46,7 +46,7 @@ func _ready() -> void:
 	meter = Control.new(); meter.set_anchors_preset(Control.PRESET_FULL_RECT); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	meter.draw.connect(_draw_meter); root.add_child(meter)
 	_build_card(root)
-	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nK   launch or land your kayak or skiff at a canal, the river or the bay\n    (Lou sells the kayak, the marina on the bay sells the skiff)\nF on a manhole cover (with Lou's pry bar)   fish the sewer from the street\nThe storm drain grate needs a flashlight and waders from Lou's\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal (twice for the Gazette) · H   this help\nF10 twice   start a new game (the game saves by itself)")
+	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nK   launch or land your kayak or skiff at a canal, the river or the bay\n    (Lou sells the kayak, the marina on the bay sells the skiff)\nF on a manhole cover (with Lou's pry bar)   fish the sewer from the street\nThe storm drain grate needs a flashlight and waders from Lou's\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal (again for the Gazette, again for the Wall of Fame) · H   this help\nF10 twice   start a new game (the game saves by itself)")
 	help.visible = true
 	get_tree().create_timer(14.0).timeout.connect(func(): help.visible = false)
 	journal = _panel(root, "")
@@ -82,7 +82,7 @@ func _update_toast(dt: float) -> void:
 		var n: Array = toast_q.pop_front()
 		toast_head.text = n[0]; toast_mast.text = n[1]; toast_t = 6.0
 		Sound.play("ui_click", -10.0)
-	toast.visible = toast_t > 0.0 and not shop.visible and not card.visible
+	toast.visible = toast_t > 0.0 and not shop.visible and not card.visible and not journal.visible
 	var k := clampf(minf(6.0 - toast_t, toast_t) * 3.0, 0.0, 1.0)
 	toast.modulate.a = k
 	toast.offset_left = -400 + (1.0 - k) * 60.0; toast.offset_right = -18 + (1.0 - k) * 60.0
@@ -167,17 +167,20 @@ func say(text: String, secs := 3.5) -> void:
 	msg.text = text; msg_t = secs
 
 func toggle_help() -> void: help.visible = not help.visible; journal.visible = false
-## J: the fish you've caught, J again: the Gazette, J again: closed.
+## J: the fish you've caught, J again: the Gazette, again: Lou's Wall of Fame, again: closed.
 func toggle_journal() -> void:
 	help.visible = false
 	if not journal.visible: journal.visible = true; journal_page = 0
-	elif journal_page == 0: journal_page = 1
+	elif journal_page < 2: journal_page += 1
 	else: journal.visible = false; return
+	if journal_page == 2:
+		journal_text.text = "\n".join(Story.fame_lines() + ["\n[J] close"])
+		return
 	if journal_page == 1:
 		var g := ["THE PORT MULLET GAZETTE\n"]
 		for n in Game.S.news.slice(0, 12): g.append("Day %d   %s" % [int(n.day), n.text])
 		if Game.S.news.is_empty(): g.append("Nothing newsworthy yet. Give it time.")
-		g.append("\n[J] close")
+		g.append("\n[J] Lou's Wall of Fame")
 		journal_text.text = "\n".join(g)
 		return
 	var lines := ["Journal  ·  %d caught, worth %s\n" % [Game.S.caught, Game.money(Game.S.worth)]]

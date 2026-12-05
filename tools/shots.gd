@@ -37,6 +37,8 @@ func _run() -> void:
 		await _save_test(); get_tree().quit(); return
 	if "gear" in OS.get_cmdline_user_args():
 		await _gear_test(); get_tree().quit(); return
+	if "fame" in OS.get_cmdline_user_args():
+		await _fame_test(); get_tree().quit(); return
 	if "weather" in OS.get_cmdline_user_args():
 		await _weather_test(); get_tree().quit(); return
 	if "gazette" in OS.get_cmdline_user_args():
@@ -496,3 +498,20 @@ func _weather_test() -> void:
 	print("after 3 PM: flood ", Game.flood_level(), " leaving: ", main.fishing.shadows.filter(func(sh): return sh.reg == 7 and not sh.leaving).size())
 	S.day = tide - 1; S.min = (tide - 1) * 1440.0 - 1.0; await _wait(20)
 	print("news: ", S.news.slice(0, 4).map(func(n): return n.text))
+
+## Lou's Wall of Fame: plaques on the east wall, mounted legends on the west wall, the pop-up and the journal page.
+func _fame_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 11 * 60.0
+	_view(Vector2(49.5, 29.6), 0.0, 0.0, -0.1, 3.0); await _wait(30); await _shot("fame-1-empty")
+	for n in ["Old Whiskers", "The Bridge Troll", "The Gray Ghost", "Old Glory", "The Golden Arowana", "Reactor Goliath"]:
+		S.journal[n] = { "n": 1, "w": 20.0 + n.length(), "legend": true, "spot": 1 }
+	S.stats.catches = 30; S.stats.storm = 1; S.stats.offshore = 1; S.saga.finished = true
+	print("earned: ", Story.check_ach().map(func(a): return a[1]), " cash ", S.cash, " rep ", S.rep)
+	await _wait(80); await _shot("fame-2-toast")
+	await _wait(5); await _shot("fame-3-plaques")
+	_view(Vector2(48.6, 30.0), PI, 0.0, -0.1, 3.0); await _wait(30); await _shot("fame-4-legends")
+	_view(Vector2(47.4, 30.8), PI, -0.75, 0.05, 1.6); await _wait(30); await _shot("fame-6-legends-close")
+	main.hud.toggle_journal(); main.hud.toggle_journal(); main.hud.toggle_journal(); await _wait(5); await _shot("fame-5-page")
+	main.hud.toggle_journal(); print("closed: ", not main.hud.journal.visible)
+	Game.save_game(); Game.load_game(); print("after reload: ", Game.S.ach, " again: ", Story.check_ach().size())

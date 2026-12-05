@@ -312,7 +312,7 @@ func _tell_story(lv: int) -> void:
 	var claim: String = [Hud._lb(float(s.w)), str(roundi(float(s.w) * 1.6)), str(roundi(float(s.w) * 4))][lv]
 	var gain: int = base * [1, 2, 5][lv] if ok else -base * [0, 1, 2][lv]
 	S.rep = maxi(0, int(S.rep) + gain); S.story_told = true
-	if ok and lv == 2: Game.add_news("Bait Shop Regulars Confirm %s-lb %s 'Totally Real'" % [claim, s.n])
+	if ok and lv == 2: S.stats.full_fl = int(S.stats.get("full_fl", 0)) + 1; Game.add_news("Bait Shop Regulars Confirm %s-lb %s 'Totally Real'" % [claim, s.n])
 	Game.save_game()
 	Sound.play("cash" if ok else "splash", -8.0)
 	show_page([["h3", "Fish story"], ["h2", "\"It was %s pounds.\"" % claim], ["quote", (STORY_OK if ok else STORY_NO).pick_random()],
