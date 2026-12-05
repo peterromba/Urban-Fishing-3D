@@ -75,7 +75,7 @@ const ACT2_NEWS := ["", "Bait Shop Takes Downtown Pier 'By Storm,' Says Bait Sho
 static func fresh_state() -> Dictionary:
 	return { "saga": { "ch": 0, "done": false, "paid_ch": 0, "left": DEBT, "finished": false, "fin_day": 0 },
 		"act2": { "ch": 0, "done": false, "since": 0, "finished": false }, "trophies": [], "tour": {},
-		"stats": { "catches": 0, "night": 0, "orders": 0, "busts": 0 },
+		"stats": { "catches": 0, "night": 0, "orders": 0, "busts": 0, "storm": 0, "offshore": 0, "full_fl": 0 }, "ach": {},
 		"offenses": {}, "order": {}, "park_day": 0, "swept_day": 0, "sneak_lesson": false }
 
 static func saga_cur() -> Dictionary:
@@ -121,6 +121,8 @@ static func on_catch(c: Dictionary) -> void:
 		Game.add_news(["Three-Eyed Fish Reported in Power Station Outflow; Plant 'Looking Into It'", "Angler Lands Fish That 'Looked Back at Him Twice'"].pick_random())
 	if c.legend: Game.add_news("Local Angler Lands %d-lb '%s' at %s" % [roundi(c.w), c.n, Game.spots[int(c.spot)].name])
 	if Game.darkness() > 0.3: Game.S.stats.night += 1
+	if Game.wx.storm: Game.S.stats.storm += 1
+	if int(c.spot) == 15: Game.S.stats.offshore += 1
 
 static func check() -> void:
 	var S: Dictionary = Game.S.saga
@@ -264,6 +266,9 @@ static func all_fish() -> Array:
 		for f in Game.spots[k].fish:
 			if not seen.has(f.n): seen[f.n] = true; out.append(f)
 	return out
+static func legends_got() -> int: return all_fish().filter(func(f): return f.get("legend", false) and Game.S.journal.has(f.n)).size()
+static func legends_all() -> int: return all_fish().filter(func(f): return f.get("legend", false)).size()
+static func junk_got() -> int: return all_fish().filter(func(f): return f.get("junk", false) and Game.S.journal.has(f.n)).size()
 static func species_got() -> int: return all_fish().filter(func(f): return not f.get("junk", false) and Game.S.journal.has(f.n)).size()
 static func early() -> bool: return species_got() < SPECIES_EARLY or int(Game.S.stats.orders) < 1
 static func spot_easy(sid: int) -> bool: return sid in EASY or (sid == 8 and Game.S.gear.has("prybar"))
@@ -422,4 +427,70 @@ static func weigh_in() -> Array:
 		out.append(["goal" if rows[i].get("me", false) else "p", "%d.  %s  ·  %s" % [i + 1, rows[i].n, fmt_score(fmt, rows[i].v)]])
 	out.append(["quote", "Trent Marlowe hands you the trophy on camera. His smile doesn't move at all." if p == 1 else "Trent waves to the camera with the trophy. The trophy is shaped like Trent." if p else "The weighmaster looks at your cooler, then at you. \"You know this is a fishing tournament?\""])
 	out.append(["p", "Prize: %s and +%d rep. Your fish stay in your cooler." % [Game.money(prize), rep] if prize else "No prize this time. The next Slam is a week from today."])
+	return out
+
+# ---------- Lou's Wall of Fame (from the 2D game; its Ironwater and Gannet Harbor plaques are left out) ----------
+const ACH := [
+	["first", "First Cast", "Land anything at all."],
+	["leg1", "That's a Legend", "Land your first legend."],
+	["leg10", "Lunker Hunter", "Land 10 different legends."],
+	["legall", "Every Legend in Town", "Land every legend in the journal."],
+	["species", "Marine Biologist", "Catch 40 different species."],
+	["junk", "One Man's Trash", "Find 15 different kinds of junk."],
+	["night", "Night Owl", "Land 25 fish after dark."],
+	["orders", "Lou's Favorite", "Fill 10 of Lou's orders."],
+	["liar", "Full Florida", "Get away with a full-Florida fish story."],
+	["busted", "Frequent Trespasser", "Get busted 10 times."],
+	["storm", "Lightning Rod", "Land a fish in a thunderstorm."],
+	["blue", "Blue Water", "Land a fish offshore."],
+	["champ", "Champion", "Win a Mullet Bay Slam."],
+	["rich", "High Roller", "Hold $2,500 in cash."],
+	["act1", "Lou's Is Saved", "Finish Act I: Lou's note."],
+	["act2", "The Real Deal", "Finish Act II: Trent Marlowe."],
+]
+
+static func ach_ok(id: String) -> bool:
+	var st: Dictionary = Game.S.stats
+	match id:
+		"first": return int(st.catches) >= 1 or not Game.S.journal.is_empty()
+		"leg1": return legends_got() >= 1
+		"leg10": return legends_got() >= 10
+		"legall": return legends_got() >= legends_all()
+		"species": return species_got() >= 40
+		"junk": return junk_got() >= 15
+		"night": return int(st.night) >= 25
+		"orders": return int(st.orders) >= 10
+		"liar": return int(st.full_fl) >= 1
+		"busted": return int(st.busts) >= 10
+		"storm": return int(st.storm) >= 1
+		"blue": return int(st.offshore) >= 1
+		"champ": return Game.S.trophies.any(func(t): return int(t.place) == 1)
+		"rich": return int(Game.S.cash) >= 2500
+		"act1": return Game.S.saga.finished
+		"act2": return Game.S.act2.finished
+	return false
+
+## Hands out any plaques just earned ($50 and 3 rep each, as in the 2D game) and pops each one up.
+static func check_ach() -> Array:
+	var out := []
+	for a in ACH:
+		if not Game.S.ach.has(a[0]) and ach_ok(a[0]):
+			Game.S.ach[a[0]] = int(Game.S.day); Game.S.cash += 50; Game.S.rep = int(Game.S.rep) + 3
+			Game.news.emit("%s: %s +$50, +3 rep" % [a[1], a[2]], "LOU'S WALL OF FAME")
+			out.append(a)
+	if not out.is_empty(): Game.save_game()
+	return out
+
+## The Wall of Fame page of the journal.
+static func fame_lines() -> Array:
+	var S: Dictionary = Game.S
+	var st: Dictionary = S.stats
+	var got := ACH.filter(func(a): return S.ach.has(a[0])).size()
+	var out := ["LOU'S WALL OF FAME  ·  %d of %d plaques\n" % [got, ACH.size()],
+		"Legends %d/%d  ·  Species %d  ·  Junk %d  ·  Fish landed %d  ·  Orders %d  ·  Busted %d\n" % [legends_got(), legends_all(), species_got(), junk_got(), int(st.catches), int(st.orders), int(st.busts)]]
+	for a in ACH:
+		out.append(("✓ %s  ·  %s  (day %d)" % [a[1], a[2], int(S.ach[a[0]])]) if S.ach.has(a[0]) else ("   %s  ·  %s" % [a[1], a[2]]))
+	if not S.trophies.is_empty():
+		var tr: Array = S.trophies.slice(-4); tr.reverse()
+		out.append("\nSlam: " + "  ·  ".join(tr.map(func(t): return "day %d %s" % [int(t.day), ordinal(int(t.place))])))
 	return out

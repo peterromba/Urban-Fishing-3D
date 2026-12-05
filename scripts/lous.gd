@@ -23,6 +23,9 @@ var lights: Array[OmniLight3D] = []
 var tv: Node3D            # the TV over the counter, from Act II on: Trent Marlowe's REEL DEAL
 var tv_label: Label3D
 var t := 0.0
+var fame: Node3D          # Lou's Wall of Fame: plaques on the east wall, mounted legends on the west wall
+var fame_sig := ""
+var fame_t := 0.0
 
 func build(town_3d: Town3D) -> void:
 	town = town_3d
@@ -34,6 +37,7 @@ func build(town_3d: Town3D) -> void:
 	_lou()
 	_lights()
 	_tv()
+	_fame()
 
 ## Inside Lou's (in tile units), for the camera and the prompts.
 func inside(p: Vector2) -> bool:
@@ -273,9 +277,72 @@ func _tv() -> void:
 	tv_label.position = Vector3(0, 0, 0.09); tv.add_child(tv_label)
 	tv.visible = false
 
+## Lou's Wall of Fame. On the east wall, the 2D game's plaques: dark until you earn one, then brass
+## with its name and the day. On the west wall past the rod rack, a board for every Port Mullet
+## legend, with the fish mounted on it once you've landed it. Rebuilt when something changes.
+func _fame() -> void:
+	var legends: Array = Story.all_fish().filter(func(f): return f.get("legend", false))
+	var sig := str(Game.S.ach.keys()) + "|" + str(legends.map(func(f): return Game.S.journal.has(f.n)))
+	if sig == fame_sig: return
+	fame_sig = sig
+	if fame: fame.queue_free()
+	fame = Node3D.new(); add_child(fame)
+	var x0 := o.x + IN + T
+	var x1 := o.x + sz.x - IN - T
+	var z0 := o.z + IN + T
+	var z1 := o.z + sz.z - IN - T
+	var box := func(size: Vector3, col: Color, pos: Vector3, glow := 0.0) -> void:
+		var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; mi.mesh = b
+		var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.45 if glow > 0 else 0.8
+		if glow > 0: m.metallic = 0.6; m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = glow
+		mi.material_override = m; mi.position = pos; fame.add_child(mi)
+	var text := func(s: String, size: int, col: Color, pos: Vector3, rot: float, px := 0.0045, wide := 0.7) -> void:
+		var l := Label3D.new(); l.text = s; l.font_size = size; l.pixel_size = px; l.modulate = col; l.outline_size = 0
+		l.position = pos; l.rotation.y = rot; l.width = wide / px; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; fame.add_child(l)
+	# the plaques: two rows of eight along the east wall, facing into the shop
+	var wx := x1 - 0.02
+	var za := z0 + 0.5
+	var zb := z1 - 0.5
+	var cw := (zb - za) / 8.0
+	text.call("LOU'S WALL OF FAME", 44, Color("#7a4a2a"), Vector3(wx - 0.03, 3.38, (za + zb) / 2), -PI / 2, 0.006, 6.0)
+	for i in Story.ACH.size():
+		var a: Array = Story.ACH[i]
+		var got: bool = Game.S.ach.has(a[0])
+		var zc := za + cw * (i % 8 + 0.5)
+		var yc := 2.85 - (i / 8) * 0.78
+		box.call(Vector3(0.04, 0.62, cw - 0.12), Color("#5a3a22"), Vector3(wx - 0.02, yc, zc))
+		box.call(Vector3(0.02, 0.46, cw - 0.26), Color("#d4a84a") if got else Color("#3b3f44"), Vector3(wx - 0.05, yc, zc), 0.25 if got else 0.0)
+		text.call(a[1].to_upper(), 22, Color("#3a2410") if got else Color("#8b9096"), Vector3(wx - 0.065, yc + 0.08, zc), -PI / 2, 0.0045, cw - 0.3)
+		text.call(("DAY %d" % int(Game.S.ach[a[0]])) if got else "· · ·", 18, Color("#5a3a22") if got else Color("#6b7075"), Vector3(wx - 0.065, yc - 0.13, zc), -PI / 2)
+	# the legends: a board for each, four across, past the rod rack on the west wall
+	var lx := x0 + 0.02
+	var lza := z0 + 6.25
+	var lzb := z1 - 0.3
+	var cols := 5
+	var lw := (lzb - lza) / cols
+	var rows := ceili(legends.size() / float(cols))
+	var lh := 1.6 / rows     # above the tackle aisle, which stands 1.5 m tall
+	text.call("THE ONES THAT DIDN'T GET AWAY", 30, Color("#7a4a2a"), Vector3(lx + 0.03, 3.42, (lza + lzb) / 2), PI / 2, 0.005, 3.0)
+	for i in legends.size():
+		var f: Dictionary = legends[i]
+		var got: bool = Game.S.journal.has(f.n)
+		var zc := lza + lw * (i % cols + 0.5)
+		var yc := 3.25 - lh * (i / cols + 0.5)
+		box.call(Vector3(0.04, lh - 0.1, lw - 0.08), Color("#6b4426") if got else Color("#4a3420"), Vector3(lx + 0.02, yc, zc))
+		if got:
+			var fish := FishModels.make(f.n, lw - 0.1)
+			fish.position = Vector3(lx + 0.13, yc + 0.04, zc); fish.rotation.y = -PI / 2
+			fame.add_child(fish)
+			text.call("%s · %s LB" % [String(f.n).to_upper(), Hud._lb(float(Game.S.journal[f.n].w))], 16, Color("#f6c86d"), Vector3(lx + 0.05, yc - lh / 2 + 0.07, zc), PI / 2, 0.0028, lw - 0.06)
+		else:
+			text.call("?", 40, Color("#8b7a66"), Vector3(lx + 0.05, yc, zc), PI / 2, 0.006)
+
 ## Lou watches you when you come in, and bobs a little.
 func update(dt: float, you: Vector3) -> void:
 	t += dt
+	fame_t -= dt
+	if fame_t <= 0.0: fame_t = 1.0; _fame()
 	var d := you - lou.global_position
 	var want := atan2(d.x, d.z) if Vector2(d.x, d.z).length() < 9.0 else 0.0
 	lou.rotation.y = lerp_angle(lou.rotation.y, clampf(wrapf(want, -PI, PI), -1.2, 1.2), minf(1.0, dt * 3.0))

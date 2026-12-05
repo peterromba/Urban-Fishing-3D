@@ -80,6 +80,7 @@ func load_game() -> void:
 	for t in S.trophies: t.day = int(t.day); t.place = int(t.place)
 	for n in S.news: n.day = int(n.day)
 	for k in S.stats: S.stats[k] = int(S.stats[k])
+	for k in S.ach: S.ach[k] = int(S.ach[k])
 	for k in ["park_day", "swept_day"]: S[k] = int(S[k])
 	for k in S.offenses: S.offenses[k] = int(S.offenses[k])
 	if not S.order.is_empty(): S.order.day = int(S.order.day); S.order.i = int(S.order.i)
