@@ -209,13 +209,13 @@ func _setup_inputs() -> void:
 		"up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 		"action": [KEY_F, KEY_SPACE], "cancel": [KEY_BACKSPACE], "bait": [KEY_B], "run": [KEY_SHIFT],
 		"help": [KEY_H], "journal": [KEY_J], "pause": [KEY_ESCAPE], "fullscreen": [KEY_F11], "new_game": [KEY_F10],
-		"boat": [KEY_K],
+		"boat": [KEY_K], "map": [KEY_M], "camlock": [KEY_C],
 	}
 	var pads := {
 		"action": [JOY_BUTTON_A], "cancel": [JOY_BUTTON_B], "bait": [JOY_BUTTON_X], "journal": [JOY_BUTTON_BACK],
 		"pause": [JOY_BUTTON_START], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "run": [JOY_BUTTON_LEFT_STICK],
-		"boat": [JOY_BUTTON_Y],
+		"boat": [JOY_BUTTON_Y], "map": [JOY_BUTTON_RIGHT_SHOULDER], "camlock": [JOY_BUTTON_RIGHT_STICK],
 	}
 	for a in keys:
 		if not InputMap.has_action(a): InputMap.add_action(a, 0.2)

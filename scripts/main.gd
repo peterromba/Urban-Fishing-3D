@@ -51,7 +51,8 @@ func _ready() -> void:
 	guards.busted.connect(_busted)
 	hud = Hud.new(); hud.fishing = fishing; hud.lous = lous; hud.guards = guards; add_child(hud)
 	hud.shop.closed.connect(_save)
-	var busy := func() -> bool: return hud.shop.visible or hud.card_open()
+	hud.map.player = player
+	var busy := func() -> bool: return hud.shop.visible or hud.card_open() or hud.map.visible
 	traffic = Traffic.new(); traffic.player = player; traffic.fishing = fishing; traffic.busy = busy; add_child(traffic); traffic.setup()
 	traffic.hit_player.connect(_knocked_down)
 	harbor = Harbor.new(); harbor.player = player; harbor.fishing = fishing; harbor.busy = busy; add_child(harbor); harbor.setup(boats)
@@ -66,6 +67,7 @@ func _ready() -> void:
 	dose_note = int(float(Game.S.dose) / 2.0)
 	if Game.cur_order() == null: Game.new_order()
 	elif Story.early() and not Game.S.order.done and not Game.order_easy(Game.cur_order()): Game.new_order()
+	player.cam_lock = bool(Game.S.get("cam_lock", false))
 	prev_zone = Guards.zone_at(player.tile_pos()); prev_pos = player.tile_pos(); watch_zone = prev_zone
 	_apply_time(0.0)
 
@@ -404,8 +406,15 @@ func _let_go(c: Dictionary) -> void:
 	hud.close_card(); catch_c = {}
 	if not c.is_empty(): hud.say("You let the %s go." % String(c.n).to_lower() if not c.junk else "You toss it back.")
 
+func _toggle_map() -> void:
+	if hud.map.visible: hud.map.close()
+	else: hud.help.visible = false; hud.journal.visible = false; hud.map.open()
+
 func _unhandled_input(e: InputEvent) -> void:
 	if hud.shop.visible: return
+	if hud.map.visible:
+		if e.is_action_pressed("map") or e.is_action_pressed("pause") or e.is_action_pressed("cancel"): hud.map.close(); get_viewport().set_input_as_handled()
+		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if e.is_action_pressed("pause"):
@@ -417,6 +426,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("help"): hud.toggle_help()
 	if e.is_action_pressed("new_game"): _new_game()
 	if e.is_action_pressed("journal"): hud.toggle_journal()
+	if e.is_action_pressed("camlock"):
+		player.cam_lock = not player.cam_lock; Game.S.cam_lock = player.cam_lock
+		hud.say("Camera lock on: the camera swings round behind you as you go. C to turn it off." if player.cam_lock else "Camera lock off: the mouse or right stick turns the camera.")
+	if e.is_action_pressed("map") and not hud.card_open(): _toggle_map()
 
 func _process(dt: float) -> void:
 	_apply_time(dt)
@@ -434,12 +447,16 @@ func _process(dt: float) -> void:
 	if Game.save_t >= 30.0 and f.state == "idle" and not hud.card_open(): _save()
 	# inside Lou's the camera stays close, under the ceiling
 	player.max_dist = 4.5 if lous.inside(player.tile_pos()) or Drain.inside(player.tile_pos()) else 99.0
-	if not hud.shop.visible and not hud.card_open():
+	if not hud.shop.visible and not hud.card_open() and not hud.map.visible:
 		guards.update(dt)
 		_watch_hint()
 		ach_t += dt
 		if ach_t > 1.0: ach_t = 0.0; Story.check_ach()
 		_park()
+	if hud.map.visible:
+		player.locked = true
+		f.update(dt)
+		return
 	if hud.shop.visible:
 		player.locked = true
 		f.update(dt)

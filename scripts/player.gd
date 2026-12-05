@@ -9,6 +9,7 @@ const WALK := 4.2
 const RUN := 7.0
 
 var face := PI / 2               # facing, as in the 2D game (PI/2 is south)
+var cam_lock := false   # C: the camera swings round behind you as you walk forward (the game remembers it)
 var locked := false              # true while fishing: the arrows work the line instead
 var fishing_pose := false
 var rod_pull := 0                # -1 / 0 / 1 while pulling against a fish
@@ -107,6 +108,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP: dist = maxf(3.0, dist - 0.8)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: dist = minf(22.0, dist + 0.8)
 
+## Camera lock: while you walk (or paddle) forward the camera swings round behind you, faster the
+## harder you push, so you can get about without the mouse. Walking sideways or backward leaves it be.
+func _follow_cam(dt: float) -> void:
+	if not cam_lock or locked: return
+	var fwd := clampf(-Input.get_vector("left", "right", "up", "down").y, 0.0, 1.0)
+	if fwd <= 0.0: return
+	yaw = lerp_angle(yaw, -face + PI / 2 + PI, minf(1.0, dt * 2.6 * fwd))
+	pitch = lerpf(pitch, -0.42, minf(1.0, dt * 1.2 * fwd))
+
 func _apply_cam() -> void:
 	arm.rotation = Vector3(pitch, yaw, 0)
 	arm.spring_length = lerpf(arm.spring_length, minf(dist, max_dist), 0.2)
@@ -116,6 +126,7 @@ func _physics_process(dt: float) -> void:
 	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if rs.length() > 0.2:
 		yaw -= rs.x * dt * 2.6; pitch = clampf(pitch - rs.y * dt * 1.8, -1.25, 0.15)
+	_follow_cam(dt)
 	_apply_cam()
 	_sync_boat()
 	var input := Input.get_vector("left", "right", "up", "down")

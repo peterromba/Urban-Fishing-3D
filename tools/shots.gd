@@ -37,6 +37,12 @@ func _run() -> void:
 		await _save_test(); get_tree().quit(); return
 	if "gear" in OS.get_cmdline_user_args():
 		await _gear_test(); get_tree().quit(); return
+	if "map" in OS.get_cmdline_user_args():
+		await _map_test(); get_tree().quit(); return
+	if "edge" in OS.get_cmdline_user_args():
+		await _edge_test(); get_tree().quit(); return
+	if "windup" in OS.get_cmdline_user_args():
+		await _windup_test(); get_tree().quit(); return
 	if "traffic" in OS.get_cmdline_user_args():
 		await _traffic_test(); get_tree().quit(); return
 	if "fame" in OS.get_cmdline_user_args():
@@ -562,3 +568,46 @@ func _traffic_test() -> void:
 	print("boat hits: ", hits[1], " in boat now: ", S.boat, " capsizes ", S.get("capsizes", 0))
 	await _wait(10); await _shot("tr-8-capsized")
 
+
+## The map (M) and the camera lock (C).
+func _map_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	S.journal["Bluegill"] = { "n": 1, "w": 0.4, "legend": false, "spot": 1 }
+	S.gear["kayak"] = 1; Boats.parked()["kayak"] = [30.0, 47.5, 0.0, 30.0, 47.5]
+	_view(Vector2(46.0, 34.5), -PI / 2, 0.0, -0.3, 9.0); await _wait(20)
+	main._toggle_map(); await _wait(10); await _shot("map-1-near-you")
+	main.hud.map.zoom = 1.0; main.hud.map.queue_redraw(); await _wait(5); await _shot("map-2-whole-town")
+	main.hud.map.zoom = 4.0; main.hud.map.center = Vector2(49, 30); await _wait(5); await _shot("map-3-close")
+	main._toggle_map(); print("map closed: ", not main.hud.map.visible)
+	# camera lock: turn the camera off to one side, then walk forward; it should swing round behind you
+	main.player.cam_lock = true
+	main.player.face = 0.0; main.player.yaw = -0.0 + PI / 2 + PI + 1.3
+	var before := angle_difference(main.player.yaw, PI / 2 + PI)
+	Input.action_press("up")
+	await _wait(60)
+	Input.action_release("up")
+	print("cam lock: yaw off behind before ", snappedf(before, 0.01), " after ", snappedf(angle_difference(main.player.yaw, -main.player.face + PI / 2 + PI), 0.01))
+	await _shot("map-4-camlock")
+
+
+## The wind-up while you hold the cast: a run of frames, side on, to see the rod sway.
+func _windup_test() -> void:
+	var f: Fishing = main.fishing
+	Game.S.bait_tip = true; Game.S.sneak_lesson = true
+	var at := Vector2(10.0, 16.35)
+	_view(at, PI / 2, PI / 2 + 0.25, -0.1, 4.0); await _wait(20)
+	f.start_cast()
+	for i in 8:
+		await get_tree().create_timer(0.3).timeout
+		print("wu %d power %.2f rod pitch %.2f" % [i, f.power, main.player.angler._rod_pitch_now()])
+		await _shot("wu-%d" % i)
+
+
+## Past the edges of the map: grass on out, the canals running on, the bay opening into the sea.
+func _edge_test() -> void:
+	Game.S.bait_tip = true; Game.S.sneak_lesson = true
+	for v in [["edge-1-west", Vector2(2.5, 45.0), PI, -0.12], ["edge-2-north", Vector2(40.0, 2.5), -PI / 2, -0.12],
+			["edge-3-east-canal", Vector2(109.5, 48.5), 0.3, -0.18], ["edge-4-south-sea", Vector2(3.5, 158.5), PI * 0.8, -0.1],
+			["edge-5-high", Vector2(4.5, 40.0), PI * 0.85, -0.6]]:
+		_view(v[1], v[2], 0.0, v[3], 9.0); await _wait(25); await _shot(v[0])
