@@ -29,6 +29,7 @@ var env: Environment
 var sky_mat: ShaderMaterial
 var night_t := 0.0
 var ach_t := 0.0
+var title: TitleScreen     # the title screen while it's up
 var reset_t := 0.0     # F10 pressed once: press again within 3 seconds to start over
 var catch_c := {}      # the fish on the catch card, waiting to go in the cooler or back
 
@@ -52,7 +53,7 @@ func _ready() -> void:
 	hud = Hud.new(); hud.fishing = fishing; hud.lous = lous; hud.guards = guards; add_child(hud)
 	hud.shop.closed.connect(_save)
 	hud.map.player = player
-	var busy := func() -> bool: return hud.shop.visible or hud.card_open() or hud.map.visible
+	var busy := func() -> bool: return hud.shop.visible or hud.card_open() or hud.map.visible or title != null
 	traffic = Traffic.new(); traffic.player = player; traffic.fishing = fishing; traffic.busy = busy; add_child(traffic); traffic.setup()
 	traffic.hit_player.connect(_knocked_down)
 	harbor = Harbor.new(); harbor.player = player; harbor.fishing = fishing; harbor.busy = busy; add_child(harbor); harbor.setup(boats)
@@ -60,9 +61,6 @@ func _ready() -> void:
 	if Game.S.has("x"):
 		# carry on where you left off
 		player.set_tile_pos(Vector2(Game.S.x, Game.S.y)); player.face = Game.S.face; player.yaw = -player.face + PI / 2 + PI
-		hud.say("Welcome back. Day %d, %s in your pocket and %d in the cooler." % [Game.S.day, Game.money(Game.S.cash), Game.S.cooler.size()])
-	else:
-		hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast. Sell your catch at Lou's Bait & Tackle, southeast of the pond.")
 	Game.new_day.connect(_on_new_day)
 	dose_note = int(float(Game.S.dose) / 2.0)
 	if Game.cur_order() == null: Game.new_order()
@@ -70,6 +68,41 @@ func _ready() -> void:
 	player.cam_lock = bool(Game.S.get("cam_lock", false))
 	prev_zone = Guards.zone_at(player.tile_pos()); prev_pos = player.tile_pos(); watch_zone = prev_zone
 	_apply_time(0.0)
+	# the title screen, when the game is started for real (the test scenes put main under their own node)
+	if get_parent() == get_tree().root: _show_title()
+	else: _welcome()
+
+func _welcome() -> void:
+	if Game.S.has("x"):
+		hud.say("Welcome back. Day %d, %s in your pocket and %d in the cooler." % [Game.S.day, Game.money(Game.S.cash), Game.S.cooler.size()])
+	else:
+		hud.say("Port Mullet. Maple Park Pond is right in front of you: walk to the edge and press F to cast. Sell your catch at Lou's Bait & Tackle, southeast of the pond.")
+
+## The title screen: the clock stops, you and the HUD wait, and a camera drifts round Maple Park Pond.
+func _show_title() -> void:
+	title = TitleScreen.new(); add_child(title)
+	Game.hold_clock = true
+	hud.visible = false
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	var pond := Vector2(14.0, 16.0)
+	for sp in MapView.spots(): if sp[0] == 1: pond = sp[1]
+	title.setup_camera(self, Town3D.w3(pond.x, pond.y))
+	title.closed.connect(_title_closed)
+
+func _title_closed(new_game: bool) -> void:
+	title = null
+	Game.hold_clock = false
+	hud.visible = true
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	player.cam.make_current()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if new_game:
+		fishing.cancel(); catch_c = {}
+		Game.reset(); Game.new_order()
+		Game.S.erase("x")
+		player.force_land(START); player.face = PI / 2; player.yaw = -player.face + PI / 2 + PI
+		player.cam_lock = false
+	_welcome()
 
 func _on_new_day() -> void:
 	Game.new_order()
@@ -411,7 +444,7 @@ func _toggle_map() -> void:
 	else: hud.help.visible = false; hud.journal.visible = false; hud.map.open()
 
 func _unhandled_input(e: InputEvent) -> void:
-	if hud.shop.visible: return
+	if title != null or hud.shop.visible: return
 	if hud.map.visible:
 		if e.is_action_pressed("map") or e.is_action_pressed("pause") or e.is_action_pressed("cancel"): hud.map.close(); get_viewport().set_input_as_handled()
 		return
@@ -433,6 +466,11 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	_apply_time(dt)
+	if title != null:
+		# the town carries on behind the title: water, cars, boats and the weather
+		weather.update(dt, title.cam.global_position if title.cam else player.global_position, player.global_position, false)
+		boats.update(); traffic.update(dt); harbor.update(dt); lous.update(dt, player.global_position)
+		return
 	var cam := get_viewport().get_camera_3d()
 	weather.update(dt, cam.global_position if cam else player.global_position, player.global_position, lous.inside(player.tile_pos()) or Drain.inside(player.tile_pos()))
 	var f := fishing
