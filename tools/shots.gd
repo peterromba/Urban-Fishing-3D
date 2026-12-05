@@ -39,6 +39,8 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "lures" in OS.get_cmdline_user_args():
+		await _lures_test(); get_tree().quit(); return
 	if "menu" in OS.get_cmdline_user_args():
 		await _menu_test(); get_tree().quit(); return
 	if "title" in OS.get_cmdline_user_args():
@@ -661,3 +663,54 @@ func _menu_test() -> void:
 	m.open("controls"); await _wait(10); await _shot("menu-8-small-window")
 	m.close(); get_window().size = Vector2i(1280, 720)
 	DirAccess.remove_absolute(Settings.PATH)
+
+
+## Home-made lures: a part on a bank, the workbench, making lures, fishing them, wearing one out, stripping junk.
+func _lures_test() -> void:
+	var S := Game.S
+	var f: Fishing = main.fishing
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	# the bottle caps on Maple Park Pond's bank
+	var i0 := -1
+	for i in Crafting.spots.size(): if Crafting.spots[i][1] == "p_caps" and i0 < 0: i0 = i
+	var sp: Vector2 = Crafting.spots[i0][0]
+	print("spots: ", Crafting.spots.size(), " caps at ", sp)
+	_view(sp + Vector2(0.8, -0.3), PI * 0.9, -0.4, -0.35, 3.5); await _wait(20)
+	print("near: ", Crafting.near(main.player.tile_pos()), " prompt: ", main.hud.prompt.text)
+	await _shot("lu-1-part")
+	print(Crafting.pick(i0)); main.parts._refresh(); print("gone: ", not main.parts.glints[i0][0].visible, " caps ", Crafting.count("p_caps"))
+	# the workbench
+	_view(Crafting.BENCH + Vector2(1.0, 0.0), PI, 0.5, -0.3, 4.5); await _wait(20)
+	print("at bench: ", Parts3D.at_bench(main.player.tile_pos()), " prompt: ", main.hud.prompt.text)
+	await _shot("lu-2-bench")
+	for p in ["p_beads", "p_wire", "p_spoon", "p_feather", "p_glow"]: S.parts[p] = 2
+	main.hud.shop.open_bench(); await _wait(10); await _shot("lu-3-bench-page")
+	Crafting.make("popper"); main.hud.shop.hello = "You made a bottle-cap popper. It's on your line now."; main.hud.shop._rebuild(); await _wait(5)
+	await _shot("lu-4-made")
+	main.hud.shop.close()
+	print("bait: ", S.bait, " list: ", Game.bait_list().map(func(b): return b.id), " name: ", Game.bait_name())
+	# fish the popper on the pond
+	_view(Vector2(10.0, 16.35), PI / 2, 0.0, -0.3, 5.0); await _wait(15)
+	f.start_cast(); await _wait(6); f.power = f.green; f.release_cast(); await _wait(30)
+	await _shot("lu-5-popper")
+	main.player.dist = 3.0; main.player.pitch = -0.2; main.player.yaw += 0.0; await _wait(15); await _shot("lu-5b-popper-close")
+	f.twitch_side(1); print("popping: ", f.lure_pull()); f.since_tw = 1.0; print("pause: ", f.lure_pull())
+	f.cancel()
+	Crafting.make("jig"); f.start_cast(); await _wait(6); f.power = f.green; f.release_cast(); await _wait(30)
+	await _shot("lu-6-jig")
+	f.cancel()
+	Crafting.make("spoon"); f.start_cast(); await _wait(6); f.power = f.green; f.release_cast(); await _wait(8)
+	print("spoon flutter: ", f.flutter > 0, " ", f.lure_pull())
+	await _shot("lu-7-spoon")
+	f.cancel()
+	# wear one out
+	var c := { "n": "Bluegill", "junk": false }
+	for k in 7: var m := Crafting.wear(c); if m != "": print("after ", k + 1, ": ", m)
+	print("bait now ", S.bait)
+	# strip junk at Lou's
+	S.cooler.append({ "n": "Shopping Cart", "w": 30.0, "value": 2, "spot": 2, "legend": false, "junk": true, "day": 1, "tm": 0 })
+	main.hud.shop.open(); await _wait(10); await _shot("lu-8-strip")
+	print(Crafting.salvage(S.cooler[-1]), " wire ", Crafting.count("p_wire"))
+	main.hud.shop.close()
+	main._toggle_map(); main.hud.map.zoom = 4.0; main.hud.map.center = Vector2(14, 12); await _wait(5); await _shot("lu-9-map")
+	main._toggle_map()

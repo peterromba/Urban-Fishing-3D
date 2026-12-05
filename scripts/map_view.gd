@@ -164,6 +164,16 @@ func _draw() -> void:
 			var c: Vector2 = o + Vector2(b.x + b.w / 2.0, b.y + b.h / 2.0) * kk
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -isz * 1.3), c + Vector2(isz * 1.2, 0), c + Vector2(isz * 0.8, 0), c + Vector2(isz * 0.8, isz), c + Vector2(-isz * 0.8, isz), c + Vector2(-isz * 0.8, 0), c + Vector2(-isz * 1.2, 0)]), Color("#c4572f"))
 			_text("Home", c + Vector2(isz * 1.4, 5), 13, Color("#c4572f"), false)
+	# lure parts lying about (the ones still there) and the workbench at home
+	if Crafting.spots.is_empty(): Crafting.build_spots()
+	for i in Crafting.spots.size():
+		if not Crafting.available(i): continue
+		var pc: Vector2 = o + Crafting.spots[i][0] * kk
+		var sr := isz * 0.7
+		draw_colored_polygon(PackedVector2Array([pc + Vector2(0, -sr), pc + Vector2(sr * 0.3, -sr * 0.3), pc + Vector2(sr, 0), pc + Vector2(sr * 0.3, sr * 0.3), pc + Vector2(0, sr), pc + Vector2(-sr * 0.3, sr * 0.3), pc + Vector2(-sr, 0), pc + Vector2(-sr * 0.3, -sr * 0.3)]), Color("#f2b134"))
+	var wb: Vector2 = o + Crafting.BENCH * kk
+	draw_rect(Rect2(wb - Vector2(isz, isz) * 0.6, Vector2(isz, isz) * 1.2), Color("#9a6a3f"))
+	if zoom >= 1.6: _text("Workbench", wb + Vector2(isz + 3, isz + 8), 12, Color("#7a4f2c"), false)
 	# the boats you left somewhere
 	var pk := Boats.parked()
 	for kind in pk:

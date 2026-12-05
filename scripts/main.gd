@@ -30,7 +30,8 @@ var sky_mat: ShaderMaterial
 var night_t := 0.0
 var ach_t := 0.0
 var title: TitleScreen     # the title screen while it's up
-var menu: GameMenu        # the pause menu, settings and controls
+var menu: GameMenu
+var parts: Parts3D        # lure parts lying around town, and the workbench at home        # the pause menu, settings and controls
 var reset_t := 0.0     # F10 pressed once: press again within 3 seconds to start over
 var catch_c := {}      # the fish on the catch card, waiting to go in the cooler or back
 
@@ -43,6 +44,7 @@ func _ready() -> void:
 	lous = Lous.new(); add_child(lous); lous.build(town)
 	boats = Boats.new(); add_child(boats); boats.build()
 	drain = Drain.new(); add_child(drain); drain.build(town)
+	parts = Parts3D.new(); add_child(parts); parts.build()
 	weather = Weather.new(); add_child(weather)
 	player = Player.new(); add_child(player)
 	player.set_tile_pos(START)
@@ -449,7 +451,9 @@ func _new_game() -> void:
 func _on_landed(c: Dictionary) -> void:
 	catch_c = c
 	Story.on_catch(c)
+	var worn := Crafting.wear(c)
 	hud.show_catch(c)
+	if worn != "": hud.say(worn, 6.0)
 
 ## The catch card's choice: into the cooler to sell at Lou's, or back in the water.
 func _keep_catch() -> void:
@@ -503,6 +507,7 @@ func _process(dt: float) -> void:
 	traffic.update(dt)
 	harbor.update(dt)
 	drain.update()
+	parts.update(dt)
 	_gear_fx(dt)
 	lous.update(dt, player.global_position)
 	reset_t -= dt
@@ -534,7 +539,10 @@ func _process(dt: float) -> void:
 	if Input.is_action_just_pressed("boat"): _toggle_boat()
 	if Input.is_action_just_pressed("action"):
 		if f.state == "idle":
+			var part := Crafting.near(player.tile_pos()) if not player.in_boat() else -1
 			if lous.at_counter(player.tile_pos()): hud.shop.open()
+			elif not player.in_boat() and Parts3D.at_bench(player.tile_pos()): hud.shop.open_bench()
+			elif part >= 0: Sound.play("ui_click"); hud.say(Crafting.pick(part), 5.0); parts._refresh()
 			elif at_marina(): hud.shop.open_marina()
 			elif f.manhole_near() >= 0: f.start_manhole(f.manhole_near())
 			elif f.near_water(): f.start_cast()
