@@ -39,6 +39,8 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "rods" in OS.get_cmdline_user_args():
+		await _rods_test(); get_tree().quit(); return
 	if "lures" in OS.get_cmdline_user_args():
 		await _lures_test(); get_tree().quit(); return
 	if "menu" in OS.get_cmdline_user_args():
@@ -693,6 +695,44 @@ func _menu_test() -> void:
 
 
 ## Home-made lures: a part on a bank, the workbench, making lures, fishing them, wearing one out, stripping junk.
+## Home-built rods: a rod part on a bank, the workbench's rod tab, building one, and fishing it.
+func _rods_test() -> void:
+	var S := Game.S
+	var f: Fishing = main.fishing
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	var by := {}
+	for i in Crafting.spots.size(): if not by.has(Crafting.spots[i][1]): by[Crafting.spots[i][1]] = i
+	print("spots: ", Crafting.spots.size(), " rod parts at: ", Crafting.ROD_PARTS.map(func(p): return [p, Crafting.spots[by[p]][0]] if by.has(p) else [p, "MISSING"]))
+	var n := 1
+	for pid in ["p_glass", "p_bigreel", "p_foam"]:
+		var sp: Vector2 = Crafting.spots[by[pid]][0]
+		_view(sp + Vector2(0.7, 0.3), PI, 0.5, -0.4, 3.0); await _wait(20)
+		print(pid, " near: ", Crafting.near(main.player.tile_pos()), " prompt: ", main.hud.prompt.text)
+		await _shot("rd-%d-%s" % [n, pid]); n += 1
+	print(Crafting.pick(by["p_glass"]), " | glass ", Crafting.count("p_glass"))
+	print("salvage paddle -> ", Crafting.salvage_part("Kayak Paddle"), ", bottle -> ", Crafting.salvage_part("Message in a Bottle"))
+	_view(Crafting.BENCH + Vector2(1.0, 0.0), PI, 0.5, -0.3, 4.5); await _wait(20)
+	main.hud.shop.open_bench(); main.hud.shop.tab = "rodbench"; main.hud.shop._rebuild(); await _wait(10); await _shot("rd-4-rod-tab-one-part")
+	print("can build with only a blank: ", Crafting.can_build(main.hud.shop.rod_pick))
+	for p in Crafting.ROD_PARTS: S.parts[p] = 3
+	main.hud.shop.rod_pick = ["p_graphite", "p_bigreel", "p_foam"]; main.hud.shop._rebuild(); await _wait(10); await _shot("rd-5-rod-tab-picked")
+	print("before: ", Game.rod(), " level ", Game.rod_level())
+	Crafting.build_rod(main.hud.shop.rod_pick); main.hud.shop.hello = "You build a home-built graphite rod. It's in your hands."; main.hud.shop._rebuild(); await _wait(10); await _shot("rd-6-built")
+	print("after: ", Game.rod(), " level ", Game.rod_level(), " parts left ", S.parts)
+	main.hud.shop.close()
+	_view(Vector2(10.0, 16.35), PI / 2, PI - 0.6, -0.1, 2.2); await _wait(20); await _shot("rd-7-graphite-foam")
+	Crafting.build_rod(["p_glass", "p_reel", ""]); await _wait(10); await _shot("rd-8-glass-tape")
+	print("glass: ", Game.rod())
+	_view(Vector2(10.0, 16.35), PI / 2, 0.0, -0.3, 5.0); await _wait(10)
+	f.start_cast(); await _wait(6); f.power = f.green; f.release_cast(); await _wait(40); await _shot("rd-9-fishing")
+	f.cancel()
+	# a shop rod goes straight in your hands; the home one stays in the rack
+	S.cash = 5000
+	for g in Game.gear_at(""):
+		if g.has("rod") and int(g.rod) == 1: print("bought: ", Game.buy(g), " now ", Game.rod().name, " use_home ", S.use_home)
+	await _wait(10); await _shot("rd-10-shop-rod-again")
+	Game.save_game(); Game.load_game(); print("after load: homerod ", S.homerod.get("name", "none"), " use_home ", Game.S.use_home)
+
 func _lures_test() -> void:
 	var S := Game.S
 	var f: Fishing = main.fishing

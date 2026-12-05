@@ -20,6 +20,7 @@ var page_parts: Array = []     # a page to show instead of the shop: [[kind, tex
 var page_btn := ""
 var page_then := Callable()    # what the page's button does; closes it if empty
 var hello := ""
+var rod_pick := ["p_glass", "p_reel", ""]    # the blank, reel and grip picked on the workbench's rod tab
 var last_sale := 0
 var strip_msg := ""            # what you got from the last bit of junk you stripped
 var list: VBoxContainer
@@ -75,7 +76,7 @@ func show_page(parts: Array, btn: String, then := Callable()) -> void:
 func close() -> void:
 	visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if tab in ["tip", "page", "boats", "slam", "bench"]: tab = "sell"
+	if tab in ["tip", "page", "boats", "slam", "bench", "rodbench"]: tab = "sell"
 	where = "lou"
 	closed.emit()
 
@@ -226,7 +227,11 @@ func _draw_bench() -> void:
 	var S := Game.S
 	var first: Button = null
 	_label("YOUR WORKBENCH", 15, Color("#e2583e"))
-	_label("Home-made lures", 28)
+	_label("Home-made lures" if tab == "bench" else "Build a rod", 28)
+	var tabs := HBoxContainer.new(); tabs.add_theme_constant_override("separation", 8); body.add_child(tabs)
+	var t_l := _button("Lures", func(): tab = "bench"; _rebuild(), true, tab == "bench", tabs)
+	var t_r := _button("Build a rod", func(): tab = "rodbench"; _rebuild(), true, tab == "rodbench", tabs)
+	if tab == "rodbench": _draw_rod_bench(t_r); return
 	var scroll := ScrollContainer.new(); scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 8); scroll.add_child(list)
@@ -251,6 +256,42 @@ func _draw_bench() -> void:
 	_label("Bait: %s" % Game.bait_name(), 20, Color("#1d3b4f"), foot).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var back := _button("Done  [Esc]", close, true, true, foot)
 	_focus.call_deferred(first if first else back)
+
+## The workbench's "Build a rod" tab, as in the 2D game: the rod you've built (and which rod is in your
+## hands), the rod your picks would make, then a blank, a reel and a grip to pick.
+func _draw_rod_bench(tab_btn: Button) -> void:
+	var S := Game.S
+	var scroll := ScrollContainer.new(); scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 8); scroll.add_child(list)
+	if hello.begins_with("You "): _label(hello, 17, Color("#2f7d4a"), list); hello = ""
+	if not S.homerod.is_empty():
+		var hr: Dictionary = S.homerod
+		var using := Game.using_home_rod()
+		_row(String(hr.name) + ("  ·  in your hands" if using else ""), Crafting.stat_text(hr) + ".", "Use the shop rod" if using else "Use it",
+			func(): S.use_home = not using; Game.save_game(); Sound.play("ui_click"); hello = "You pick up your %s." % String(Game.rod().name).to_lower(); _rebuild(), true)
+	else:
+		_label("Find a blank and a reel around town (the canals, the golf lake, the bay, the river) and build a rod of your own. A good one fishes like the rods Lou sells for hundreds.", 16, Color("#6b6f74"), list)
+	var st := Crafting.rod_stats(rod_pick)
+	var ok := Crafting.can_build(rod_pick)
+	var sn: String = st.name
+	var build := _row("Build: " + sn, Crafting.stat_text(st) + (". Building a new one replaces the old one." if not S.homerod.is_empty() else ".") + ("" if ok else " Pick parts you have."),
+		"Build it" if ok else "Need parts", func(): Crafting.build_rod(rod_pick); Sound.play("ui_click"); hello = "You build a %s. It's in your hands." % sn.to_lower(); _rebuild(), ok)
+	for i in 3:
+		var slot: Array = Crafting.ROD_SLOTS[i]
+		_label(String(slot[1]).to_upper(), 14, Color("#e2583e"), list)
+		for o in slot[2]:
+			var oid: String = o.id
+			var si := i
+			var picked: bool = rod_pick[i] == oid
+			var have := Crafting.has_opt(o)
+			var need := "" if oid == "" else " Needs %s (you have %d)." % [("%d wine corks" % Crafting.opt_need(o)) if oid == "p_cork" else Crafting._a(Crafting.PARTS[oid]), Crafting.count(oid)]
+			_row(String(o.n), String(o.ds) + need, "Picked" if picked else "Pick" if have else "Need it", func(): rod_pick[si] = oid; _rebuild(), have and not picked)
+	_label("Rod parts turn up on the banks like lure parts do. A paddle strips down to a fiberglass blank at Lou's, and a message in a bottle gives up its cork.", 15, Color("#6b6f74"), list)
+	var foot := HBoxContainer.new(); foot.add_theme_constant_override("separation", 18); body.add_child(foot)
+	_label("Rod: %s" % Game.rod().name, 20, Color("#1d3b4f"), foot).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var back := _button("Done  [Esc]", close, true, true, foot)
+	_focus.call_deferred(build if not build.disabled else tab_btn)
 
 func _draw_marina() -> void:
 	var S := Game.S

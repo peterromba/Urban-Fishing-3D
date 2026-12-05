@@ -19,6 +19,15 @@ func build() -> void:
 		bit.scale = Vector3(1.0, 0.35, 1.0); bit.position.y = 0.04
 		var bm := StandardMaterial3D.new(); bm.albedo_color = Color("#c9d3d8"); bm.metallic = 0.9; bm.roughness = 0.25
 		bit.material_override = bm; n.add_child(bit)
+		var pid: String = Crafting.spots[i][1]
+		if pid in Crafting.ROD_PARTS:
+			# rod parts look like what they are: a blank lying in the grass, an old reel, corks, a length of pool noodle
+			var cy := CylinderMesh.new(); cy.radial_segments = 10
+			var look: Array = { "p_glass": [0.012, 1.1, "#d1b04a", 0.0], "p_graphite": [0.01, 1.1, "#26292e", 0.0], "p_reel": [0.06, 0.07, "#7d8a92", 0.8],
+				"p_bigreel": [0.07, 0.09, "#b03a2e", 0.8], "p_cork": [0.035, 0.09, "#b8875a", 0.0], "p_foam": [0.06, 0.5, "#3f9fd6", 0.0] }[pid]
+			cy.top_radius = look[0]; cy.bottom_radius = look[0]; cy.height = look[1]
+			bit.mesh = cy; bit.scale = Vector3.ONE; bit.rotation = Vector3(PI / 2, 0, Town.hash2(i * 13, 7) * TAU); bit.position.y = float(look[0]) + 0.01
+			bm.albedo_color = Color(look[2]); bm.metallic = look[3]; bm.roughness = 0.5
 		# a twinkle over it that pulses, seen from a way off
 		var star := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.7, 0.7); star.mesh = q
 		var smat := StandardMaterial3D.new(); smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

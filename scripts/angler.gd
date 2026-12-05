@@ -67,6 +67,13 @@ var hook_t := 0.0
 var breath := 0.0
 var left_ik := 0.0        # how much the left hand is following its IK target
 var _last_state := "idle"
+const ROD_BLANK := "#1d3b53"
+const ROD_GRIP := "#b8875a"
+const ROD_SPOOL := "#c9a227"
+var rod_blank_mat: StandardMaterial3D
+var rod_grip_mat: StandardMaterial3D
+var rod_spool_mat: StandardMaterial3D
+var _rod_key := "shop"
 
 func _mat(c: String, rough := 0.8) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(c); m.roughness = rough
@@ -217,8 +224,9 @@ func _ready() -> void:
 ## turns, a graphite blank in three bending sections with line guides, and a tip-top.
 func _build_rod() -> void:
 	rod_root = _joint(hands[1], Vector3(0, -0.01, 0))
-	var cork := _mat("#b8875a", 0.9)
-	var blank := _mat("#1d3b53", 0.35)
+	var cork := _mat(ROD_GRIP, 0.9)
+	var blank := _mat(ROD_BLANK, 0.35)
+	rod_grip_mat = cork; rod_blank_mat = blank
 	var metal := _mat("#9aa0a6", 0.3); metal.metallic = 0.6
 	_mesh(rod_root, _cyl(0.019, 0.021, 0.3), cork, Vector3(0, 0, 0.12), Vector3(PI / 2, 0, 0))     # rear grip
 	_mesh(rod_root, _cyl(0.024, 0.024, 0.03), _mat("#2b2b2b", 0.5), Vector3(0, 0, 0.28), Vector3(PI / 2, 0, 0))   # butt cap
@@ -230,7 +238,8 @@ func _build_rod() -> void:
 	var rbody := _mat("#2e3338", 0.35); rbody.metallic = 0.4
 	_mesh(reel, _box(Vector3(0.014, 0.07, 0.02)), rbody, Vector3(0, -0.035, 0))                            # stem
 	_mesh(reel, _cyl(0.03, 0.034, 0.06, 14), rbody, Vector3(0, -0.085, 0.01), Vector3(PI / 2, 0, 0))        # gearbox
-	_mesh(reel, _cyl(0.034, 0.034, 0.04, 16), _mat("#c9a227", 0.3), Vector3(0, -0.085, -0.035), Vector3(PI / 2, 0, 0))   # spool
+	rod_spool_mat = _mat(ROD_SPOOL, 0.3)
+	_mesh(reel, _cyl(0.034, 0.034, 0.04, 16), rod_spool_mat, Vector3(0, -0.085, -0.035), Vector3(PI / 2, 0, 0))   # spool
 	_mesh(reel, _cyl(0.031, 0.031, 0.042, 16), _mat("#e8e8e0", 0.6), Vector3(0, -0.085, -0.036), Vector3(PI / 2, 0, 0))  # line on it
 	bail = _joint(reel, Vector3(0, -0.085, -0.04))
 	var tor := TorusMesh.new(); tor.inner_radius = 0.036; tor.outer_radius = 0.041; tor.rings = 16; tor.ring_segments = 4
@@ -259,6 +268,21 @@ func _build_rod() -> void:
 		rod_segs.append(seg)
 		parent = seg; z = -lens[i]
 	tip = Node3D.new(); tip.position = Vector3(0, 0, -lens[2]); parent.add_child(tip)
+
+## The rod in your hands looks like what it is: a shop rod is navy with cork grips; one you built shows its
+## blank (honey fiberglass or black graphite), its grip (duct tape, cork or pool noodle) and its reel.
+func _rod_look() -> void:
+	var key := "shop"
+	var blank := Color(ROD_BLANK); var grip := Color(ROD_GRIP); var spool := Color(ROD_SPOOL)
+	if Game.using_home_rod():
+		var h: Dictionary = Game.S.homerod
+		key = "%s/%s/%s" % [h.get("blank", ""), h.get("reel", ""), h.get("grip", "")]
+		blank = Color("#d1b04a") if h.get("blank", "") == "p_glass" else Color("#26292e")
+		grip = Color("#9aa3a8") if h.get("grip", "") == "" else Color("#3f9fd6") if h.get("grip", "") == "p_foam" else Color(ROD_GRIP)
+		spool = Color("#b03a2e") if h.get("reel", "") == "p_bigreel" else Color("#7d8a92")
+	if key == _rod_key: return
+	_rod_key = key
+	rod_blank_mat.albedo_color = blank; rod_grip_mat.albedo_color = grip; rod_spool_mat.albedo_color = spool
 
 ## Waders on: olive legs and boots, and the bib and braces over your shirt.
 func set_waders(on: bool) -> void:
@@ -318,6 +342,7 @@ func _rod_pitch_now() -> float:
 
 ## Everything for one frame: works out a target pose from what you're doing and eases the joints to it.
 func animate(dt: float) -> void:
+	_rod_look()
 	if state != _last_state:
 		if state == "reel" and _last_state in ["bite", "nibble", "tap", "fake", "wait"]: hook_t = 0.32
 		_last_state = state
