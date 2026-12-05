@@ -1,15 +1,13 @@
 class_name Boats
 extends Node3D
 ## The kayak and the skiff from the 2D game: their 3D models, where you can take them, the boats you've
-## left tied up or pulled onto a bank, the marina's own boats in their slips and the channel markers.
+## left tied up or pulled onto a bank, the models of the marina's own boats (harbor.gd moves them) and the channel markers.
 ## Positions are 2D tile units, like the rest of the game logic.
 
 const T := Town.T
 const WL := Town3D.WL
 ## Where the skiff waits when you buy it: the first slip at the marina docks.
 const SKIFF_SLIP := Vector2(89.0, 161.6)
-## The marina's own boats in their slips: [x, y, colour, kind].
-const MOORED := [[94.0, 161.6, "#f4f1ea", "center"], [99.0, 161.5, "#dfe9f0", "cabin"], [104.0, 161.7, "#f4f1ea", "center"], [109.0, 161.5, "#f2e6c9", "cabin"]]
 ## Where the marina's counter is: you walk up to the door.
 const MARINA_DOOR := Vector2(88.5, 145.3)
 
@@ -44,13 +42,6 @@ static func has_boat() -> bool: return Game.S.gear.has("kayak") or Game.S.gear.h
 func build() -> void:
 	parked_k = Boats.kayak(); add_child(parked_k)
 	parked_s = Boats.skiff(); add_child(parked_s)
-	for m in MOORED:
-		var b := _moored(m[2], m[3]); add_child(b)
-		b.position = Town3D.w3(m[0], m[1], WL); b.rotation.y = 0.0   # bows to the dock, pointing north
-		# you bump into them in your own boat
-		var sb := StaticBody3D.new(); sb.collision_layer = 8 | 16; sb.collision_mask = 0; add_child(sb)
-		var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(2.4, 3.0, 6.4)
-		cs.shape = bx; sb.add_child(cs); sb.position = Town3D.w3(m[0], m[1], 0.5)
 	_markers()
 	update()
 
@@ -72,9 +63,6 @@ func update() -> void:
 func _process(_dt: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	if parked_s.visible: parked_s.position.y = WL + sin(t * 1.3) * 0.03
-	for i in get_child_count():
-		var c := get_child(i)
-		if c.has_meta("moored"): c.position.y = WL + sin(t * 1.1 + i) * 0.035
 
 ## The red and green channel markers where the bay turns into open ocean.
 func _markers() -> void:
@@ -105,8 +93,9 @@ func _markers() -> void:
 		_part(m, base, "#3e4447", Vector3(0, 0.05, 0))
 		i += 1
 
-func _moored(col: String, kind: String) -> Node3D:
-	var b := Node3D.new(); b.set_meta("moored", true)
+## One of the marina's own boats (harbor.gd moves them), bow to -Z.
+func moored_model(col: String, kind: String) -> Node3D:
+	var b := Node3D.new()
 	_hull(b, 2.4, 6.4, 0.9, col, "#2b4f6e")
 	if kind == "cabin":
 		var cab := BoxMesh.new(); cab.size = Vector3(1.8, 1.1, 2.2)

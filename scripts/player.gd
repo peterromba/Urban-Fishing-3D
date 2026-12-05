@@ -57,7 +57,7 @@ func _ready() -> void:
 	body_shape = cs
 	boat_shape = CollisionShape3D.new(); boat_shape.disabled = true; add_child(boat_shape)
 	floor_snap_length = 0.3
-	collision_mask = 3    # buildings and walls (1) and water (2)
+	collision_mask = 3 | 32    # buildings and walls (1), water (2) and cars (32)
 	_build_model()
 	arm = SpringArm3D.new()
 	arm.spring_length = dist
@@ -148,7 +148,7 @@ func _sync_boat() -> void:
 	Sound.set_motor(0.0)
 	if want == "":
 		body_shape.disabled = false; boat_shape.disabled = true
-		collision_mask = 3
+		collision_mask = 3 | 32
 		model.position = Vector3.ZERO; model.rotation = Vector3.ZERO
 		for l in legs: l.rotation = Vector3.ZERO
 		return
