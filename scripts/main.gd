@@ -10,6 +10,8 @@ var guards: Guards
 var boats: Boats
 var drain: Drain
 var weather: Weather
+var traffic: Traffic
+var harbor: Harbor
 var wet_t := 0.0
 var wet := 0.0       # how wet the streets are (Weather.wetness), checked twice a second
 var mist := 0.0
@@ -49,6 +51,11 @@ func _ready() -> void:
 	guards.busted.connect(_busted)
 	hud = Hud.new(); hud.fishing = fishing; hud.lous = lous; hud.guards = guards; add_child(hud)
 	hud.shop.closed.connect(_save)
+	var busy := func() -> bool: return hud.shop.visible or hud.card_open()
+	traffic = Traffic.new(); traffic.player = player; traffic.fishing = fishing; traffic.busy = busy; add_child(traffic); traffic.setup()
+	traffic.hit_player.connect(_knocked_down)
+	harbor = Harbor.new(); harbor.player = player; harbor.fishing = fishing; harbor.busy = busy; add_child(harbor); harbor.setup(boats)
+	harbor.hit_player.connect(_capsized)
 	if Game.S.has("x"):
 		# carry on where you left off
 		player.set_tile_pos(Vector2(Game.S.x, Game.S.y)); player.face = Game.S.face; player.yaw = -player.face + PI / 2 + PI
@@ -85,6 +92,90 @@ func _busted(w: Dictionary) -> void:
 	hud.shop.show_page([["h3", "Busted at " + zn], ["h2", w.who + " spotted you"], ["quote", w.caught],
 		["p", ("You paid a %s fine" % Game.money(fine) if paid >= fine else "You paid what you had, %s, and got a stern look" % Game.money(paid) if paid > 0 else "You were broke, so they let you off with a warning") + " and got walked back out. Your cooler is safe."],
 		["sub", "Offense #%d here. Fines go up each time. Try hiding in bushes, waiting for patrols to turn, or a disguise from Lou's." % n]], "Walk it off")
+
+const DRIVER_SHOUTS := ["\"Get out of the road!\"", "\"Sidewalk's right there, pal!\"", "\"You're gonna get yourself killed!\"", "\"Hey! I'm walkin' here! I mean, drivin'!\"", "\"Watch it, bait-for-brains!\""]
+
+## A car you didn't get out of the way of (from the 2D game). Most of the time it just bumps you back
+## onto the sidewalk, with another honk and a shout from the driver. About 1 in 3 knocks you down: you
+## come to on the sidewalk half an hour later with a small ER bill. Nobody's badly hurt and your cooler is safe.
+func _knocked_down(car) -> void:
+	if hud.shop.visible or hud.card_open(): return
+	fishing.cancel()
+	var side := _sidewalk_near(player.tile_pos(), car.p)
+	var what: String = "%s %s" % [Traffic.colour_name(car.col), "pickup" if car.pickup else "car"]
+	if randf() >= 1.0 / 3.0:
+		Sound.play("thump", -6.0)
+		Sound.play("horn", -2.0, 0.06)
+		player.set_tile_pos(side)
+		hud.say("The %s bumps you onto the sidewalk. %s" % [what, DRIVER_SHOUTS.pick_random()], 5.0)
+		return
+	Sound.play("thump", 0.0, 0.0)
+	var bill := 10
+	var paid := mini(int(Game.S.cash), bill)
+	Game.S.cash -= paid
+	Game.S.knockdowns = int(Game.S.get("knockdowns", 0)) + 1
+	Game.S.min += 30.0
+	player.set_tile_pos(side)
+	_save()
+	hud.shop.show_page([["h3", "Knocked down in the street"], ["h2", "The " + what + " didn't stop"], ["quote", "\"I honked! You heard me honk!\""],
+		["p", "You land on your backside and see stars. Half an hour later you come to on the sidewalk with a bruise the shape of a side mirror and a paramedic checking your eyes. " +
+			("The bill for the ambulance visit was %s." % Game.money(bill) if paid >= bill else "The bill was %s; they took the %s you had." % [Game.money(bill), Game.money(paid)] if paid > 0 else "They let you off the bill.") + " Your cooler is safe."],
+		["sub", "Cars honk when you're in their lane. Most just bump you out of the way, but some knock you flat, so when you hear a horn, step onto the sidewalk. Cars always wait while you have a line out."]], "Ouch")
+
+## The nearest spot off the road you can stand on, on the far side from the car that hit you.
+func _sidewalk_near(p: Vector2, from: Vector2) -> Vector2:
+	var best := p
+	var bd := INF
+	for dy in range(-5, 6):
+		for dx in range(-5, 6):
+			var x := floori(p.x) + dx
+			var y := floori(p.y) + dy
+			if not Town.inb(x, y): continue
+			var t := Town.t_at(x, y)
+			if t == Town.T.ROAD or t in Town.BLOCK or Town.in_bridge(x, y) or t in [Town.T.BLD, Town.T.GATE, Town.T.HGATE, Town.T.PGATE]: continue
+			if Town.floodable[Town.idx(x, y)] and Game.flooded(): continue
+			var w := Vector2(x + 0.5, y + 0.5)
+			var d := w.distance_to(p) + (0.5 if (w - from).dot(p - from) < 0.0 else 0.0)
+			if d < bd: bd = d; best = w
+	return best
+
+## A boat coming in or going out of the marina that you didn't get out of the way of (from the 2D game):
+## it rolls your boat over, you swim it to the nearest bank, and a fish slips out of the cooler.
+func _capsized(b) -> void:
+	if hud.shop.visible or hud.card_open() or not player.in_boat(): return
+	Sound.play("splash", 2.0, 0.0)
+	fishing.cancel()
+	var kind := player.boat_kind()
+	var start := player.tile_pos()
+	var best := Vector2(-1, -1)
+	var bd := INF
+	for dy in range(-14, 15):
+		for dx in range(-14, 15):
+			var x := floori(start.x) + dx
+			var y := floori(start.y) + dy
+			if not Boats.boatable(x, y, kind) or Town.in_bridge(x, y): continue
+			var w := Vector2(x + 0.5, y + 0.5)
+			var dd := w.distance_squared_to(start)
+			if dd >= bd: continue
+			player.set_tile_pos(w)
+			if player.beach_spot() != null: bd = dd; best = w
+	player.set_tile_pos(best if best.x >= 0 else start)
+	if best.x >= 0: player.toggle_boat()
+	var lost := ""
+	for i in range(Game.S.cooler.size() - 1, -1, -1):
+		var c: Dictionary = Game.S.cooler[i]
+		if not c.get("legend", false):
+			lost = c.n
+			Game.S.cooler.remove_at(i)
+			break
+	Game.S.capsizes = int(Game.S.get("capsizes", 0)) + 1
+	Game.S.min += 45.0
+	boats.update()
+	_save()
+	hud.shop.show_page([["h3", "Capsized in Mullet Bay"], ["h2", "The " + b.what + " didn't stop"], ["quote", "\"Didn't you hear the horn?\" somebody yells from the deck."],
+		["p", "Your %s rolls over and you come up spluttering. You swim it to the nearest bank and drag it out, and it takes the best part of an hour to dry off. " % ("skiff" if kind == "skiff" else "kayak") +
+			("Your %s slipped out of the cooler and swam away." % lost if lost != "" else "Your cooler was empty, so nothing got away.")],
+		["sub", "Boats leaving or coming back to the marina blow their horn when you're in their way. Get out of their path when you hear it. They wait for you while they ease in and out of their slips."]], "Wring out your hat")
 
 ## Walking into a guarded place: Lou's sneaking lesson the first time, then a line about who's watching and when.
 func _watch_hint() -> void:
@@ -333,6 +424,8 @@ func _process(dt: float) -> void:
 	weather.update(dt, cam.global_position if cam else player.global_position, player.global_position, lous.inside(player.tile_pos()) or Drain.inside(player.tile_pos()))
 	var f := fishing
 	boats.update()
+	traffic.update(dt)
+	harbor.update(dt)
 	drain.update()
 	_gear_fx(dt)
 	lous.update(dt, player.global_position)

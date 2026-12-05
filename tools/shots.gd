@@ -37,6 +37,8 @@ func _run() -> void:
 		await _save_test(); get_tree().quit(); return
 	if "gear" in OS.get_cmdline_user_args():
 		await _gear_test(); get_tree().quit(); return
+	if "traffic" in OS.get_cmdline_user_args():
+		await _traffic_test(); get_tree().quit(); return
 	if "fame" in OS.get_cmdline_user_args():
 		await _fame_test(); get_tree().quit(); return
 	if "weather" in OS.get_cmdline_user_args():
@@ -515,3 +517,48 @@ func _fame_test() -> void:
 	main.hud.toggle_journal(); main.hud.toggle_journal(); main.hud.toggle_journal(); await _wait(5); await _shot("fame-5-page")
 	main.hud.toggle_journal(); print("closed: ", not main.hud.journal.visible)
 	Game.save_game(); Game.load_game(); print("after reload: ", Game.S.ach, " again: ", Story.check_ach().size())
+
+## Cars and boat traffic: cars on the streets by day and night, a car honking and bumping you, and a
+## marina boat heading out, honking at your kayak and rolling it over.
+func _traffic_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	var hits := [0, 0]
+	main.traffic.hit_player.connect(func(_c): hits[0] += 1)
+	main.harbor.hit_player.connect(func(_b): hits[1] += 1)
+	_view(Vector2(37.5, 108.0), PI / 2, 0.3, -0.3, 22.0); await _wait(120); await _shot("tr-1-downtown")
+	# stand in a car's lane, four tiles ahead of it
+	var c = main.traffic.cars[0]
+	c.careful = false
+	var at: Vector2 = c.p + Vector2(c.d) * 4.0
+	main.player.set_tile_pos(at); main.player.face = Vector2(-Vector2(c.d)).angle()
+	_view(at, Vector2(-Vector2(c.d)).angle(), 0.6, -0.2, 7.0)
+	for i in 240:
+		await get_tree().process_frame
+		if i == 25: await _shot("tr-3-honk")
+		if hits[0] > 0: break
+	print("car hits: ", hits[0], " car ", Traffic.colour_name(c.col), " horn_age ", c.horn_age, " you now ", main.player.tile_pos(), " road? ", Town.t_at(floori(main.player.tile_pos().x), floori(main.player.tile_pos().y)) == Town.T.ROAD)
+	await _wait(10); await _shot("tr-4-after-hit")
+	if main.hud.shop.visible: main.hud.shop.close()
+	S.min = 21 * 60.0
+	_view(Vector2(37.5, 108.0), PI / 2, 0.3, -0.2, 18.0); await _wait(90); await _shot("tr-5-night")
+	# the marina: your kayak out in the bay, and a boat heading out east toward it
+	S.min = 11 * 60.0
+	S.gear["kayak"] = 1
+	S.boat = true; S.boat_kind = "kayak"
+	var b = main.harbor.boats[0]
+	var spot := Vector2(b.slip.x + 12.0, 168.5)
+	main.player.set_tile_pos(spot); main.player.face = PI
+	await _wait(5); main.player.set_tile_pos(spot)
+	_view(spot, PI, 0.35, -0.3, 13.0)
+	main.harbor.test_route = 1; main.harbor.test_go = true
+	var shot_out := false
+	var shot_horn := false
+	for i in 1500:
+		await get_tree().process_frame
+		if not shot_out and b.centre.y > 165.0: shot_out = true; await _shot("tr-6-boat-out")
+		if not shot_horn and b.horn_age > 0.3: shot_horn = true; await _shot("tr-7-boat-horn")
+		if hits[1] > 0: break
+	print("boat hits: ", hits[1], " in boat now: ", S.boat, " capsizes ", S.get("capsizes", 0))
+	await _wait(10); await _shot("tr-8-capsized")
+
