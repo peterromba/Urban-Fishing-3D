@@ -703,14 +703,22 @@ func _folk_test() -> void:
 	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
 	var fk: Townsfolk = main.folk
 	print("walkers ", fk.walkers.size(), " anglers ", fk.anglers.size(), " at ", fk.anglers.map(func(a): return [a.at, Town.region[Town.idx(floori(a.at.x), floori(a.at.y))]]))
+	for a in fk.anglers: a.erase("on")      # they come and go only while you are away; this is the same as having been away
 	var t0 := Time.get_ticks_msec()
 	await _wait(60)
 	print("60 frames: ", Time.get_ticks_msec() - t0, " ms; visible walkers ", fk.walkers.filter(func(w): return w.visible).size())
 	# the angler nearest home
 	var a0: Dictionary = fk.anglers[0]
 	for a in fk.anglers: if a.at.distance_to(Vector2(10, 16)) < a0.at.distance_to(Vector2(10, 16)): a0 = a
-	_view(a0.at + Vector2(1.6, 0.9), PI, 0.6, -0.15, 3.0); await _wait(30); await _shot("fk-1-angler")
-	_view(a0.at + Vector2(-1.2, 1.4), 0.0, -0.9, -0.1, 2.4); await _wait(20); await _shot("fk-2-angler-close")
+	var back: Vector2 = -a0.d
+	_view(a0.at + back * 1.6 + Vector2(-back.y, back.x) * 0.8, (a0.d as Vector2).angle(), 0.3, -0.2, 3.2); await _wait(30); await _shot("fk-1-angler")
+	_view(a0.at + Vector2(-back.y, back.x) * 1.3, (a0.d as Vector2).angle(), 2.2, -0.1, 2.6); await _wait(20); await _shot("fk-2-angler-close")
+	var t1 := Time.get_ticks_usec()
+	for q in 200: fk.update(0.016)
+	print("folk.update: ", (Time.get_ticks_usec() - t1) / 200, " usec each")
+	var a1: Dictionary = fk.anglers[0]
+	back = -a1.d
+	_view(a1.at + back * 2.0 + Vector2(-back.y, back.x) * 1.0, (a1.d as Vector2).angle(), 0.3, -0.2, 4.0); await _wait(30); await _shot("fk-2b-bay-angler")
 	# bring a crowd to a downtown sidewalk
 	var spot := Vector2(40.5, 112.5)
 	var k := 0
@@ -734,14 +742,16 @@ func _folk_test() -> void:
 	w0.p = main.player.tile_pos() - Vector2(w0.d) * 0.6; w0.pause = 0.0
 	await _wait(10); print("stops for you: ", not w0.moving)
 	# rain: umbrellas
-	Game.wx = { "k": "rain", "rain": 0.7, "cloud": 0.9, "storm": false }
+	var rd := 2
+	while Weather.kind(rd) != "rain": rd += 1
+	S.day = rd; S.min = (rd - 1) * 1440.0 + 12 * 60.0
 	_view(spot, PI / 2, 0.3, -0.2, 6.0); await _wait(30); await _shot("fk-6-rain")
 	print("umbrellas up: ", fk.walkers.filter(func(w): return w.visible and w.umbrella.visible).size())
 	# late at night hardly anyone is out (people change only while you're away, so step away and back)
-	S.min = 1 * 60.0
+	S.min = (rd - 1) * 1440.0 + 1 * 60.0
 	_view(Vector2(10, 16.35), PI / 2, 0.0, -0.3, 5.0); await _wait(20)
 	print("out at 1 AM: ", fk.walkers.filter(func(w): return w.out).size(), " of ", fk.walkers.size(), "; anglers out: ", fk.anglers.filter(func(a): return a.on).size())
-	S.min = 12 * 60.0; await _wait(20)
+	await _wait(5)
 
 ## Home-built rods: a rod part on a bank, the workbench's rod tab, building one, and fishing it.
 func _rods_test() -> void:

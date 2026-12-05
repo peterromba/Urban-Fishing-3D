@@ -181,7 +181,7 @@ func _make_angler(rng: RandomNumberGenerator, at: Vector2, d: Vector2) -> Dictio
 	var line := MeshInstance3D.new(); var lm := CylinderMesh.new(); lm.top_radius = 0.004; lm.bottom_radius = 0.004; lm.height = 1.0; lm.radial_segments = 3
 	line.mesh = lm; var lmat := Figure.mat(Color(0.95, 0.95, 0.9, 0.7)); lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	line.material_override = lmat; line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(line)
-	return { "root": root, "body": body, "rod": rod, "tip": tip, "float": fl, "line": line, "at": at, "seed": rng.randf() * 10.0,
+	return { "root": root, "body": body, "rod": rod, "tip": tip, "float": fl, "line": line, "at": at, "d": d, "seed": rng.randf() * 10.0,
 		"early": rng.randf() < 0.4, "late": rng.randf() < 0.3, "fy": fl.position.y }
 
 ## Is this local out fishing at this hour? Most keep the daylight; a few start at dawn or stay into the evening.
@@ -227,7 +227,7 @@ func update(dt: float) -> void:
 		var on := _fishing_now(a, h)
 		var near: bool = (a.at as Vector2).distance_to(pp) < NEAR
 		# they pack up and turn up while you're away
-		if (a.at as Vector2).distance_to(pp) > 20.0 or not a.has("on"): a.on = on
+		if (a.at as Vector2).distance_to(pp) > 12.0 or not a.has("on"): a.on = on
 		var show: bool = a.on and near
 		(a.root as Node3D).visible = show; (a.float as Node3D).visible = show; (a.line as MeshInstance3D).visible = show
 		if not show: continue
