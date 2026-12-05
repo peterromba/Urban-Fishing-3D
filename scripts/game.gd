@@ -11,6 +11,7 @@ var baitpref := {}
 var rods: Array = []
 var fish_models := {}  # fish name -> "fish/bass" etc. under res://models/
 signal new_day
+signal news(text: String, mast: String)   # a Gazette headline, for the pop-up
 var orders: Array = []  # Lou's daily orders (the 2D game's orders.json)
 var gear: Array = []   # what Lou sells: rods, baits and the bigger cooler (from the 2D game's gear.json)
 
@@ -33,6 +34,7 @@ static func fresh() -> Dictionary:
 		"story": {}, "story_day": 0, "story_told": false,   # the best fish you sold today, for "Tell a story"
 		"mh": {},          # manholes fished today: index -> { day, n }
 		"dose": 0.0,       # Geiger counter: your radiation dose, in made-up units
+		"news": [{ "day": 1, "text": "Local Angler Buys Garage-Sale Rod, Announces 'Big Plans'" }],   # the Port Mullet Gazette, newest first
 	}.merged(Story.fresh_state())
 
 func _ready() -> void:
@@ -74,6 +76,7 @@ func load_game() -> void:
 	for k in ["ch", "since"]: S.act2[k] = int(S.act2[k])
 	if not S.tour.is_empty(): S.tour.day = int(S.tour.day); S.tour.place = int(S.tour.place); S.tour.at = float(S.tour.at)
 	for t in S.trophies: t.day = int(t.day); t.place = int(t.place)
+	for n in S.news: n.day = int(n.day)
 	for k in S.stats: S.stats[k] = int(S.stats[k])
 	for k in ["park_day", "swept_day"]: S[k] = int(S[k])
 	for k in S.offenses: S.offenses[k] = int(S.offenses[k])
@@ -98,7 +101,20 @@ func _process(dt: float) -> void:
 	S.min += dt * MINUTES_PER_SECOND
 	if S.min >= 1440.0 * S.day:
 		S.day += 1
+		_day_news()
 		new_day.emit()
+
+# ---------- the Port Mullet Gazette (from the 2D game) ----------
+## Adds a headline to the Gazette (the journal's second page) and pops it up.
+func add_news(text: String) -> void:
+	S.news.push_front({ "day": S.day, "text": text })
+	if S.news.size() > 30: S.news.resize(30)
+	news.emit(text, "PORT MULLET GAZETTE · DAY %d" % int(S.day))
+
+## The morning paper: the Slam, today or tomorrow. (The 2D game's weather and king tide aren't built yet.)
+func _day_news() -> void:
+	if Story.tour_day(int(S.day)): add_news("Mullet Bay Slam Today at the Marina: %s. Sign-Ups Close at Noon" % Story.TFMT[Story.tour_fmt(int(S.day))][0])
+	elif Story.tour_day(int(S.day) + 1): add_news("Mullet Bay Slam Tomorrow; TV Angler Trent Marlowe 'Already Practicing His Speech'")
 
 # ---------- the clock (as in the 2D game) ----------
 func hour() -> float: return fmod(S.min / 60.0, 24.0)
@@ -205,6 +221,8 @@ func buy(g: Dictionary) -> bool:
 	if g.id == "cooler": S.cooler_cap = mini(COOLER_MAX + (10 if S.gear.has("mcooler") else 0), int(S.cooler_cap) + 5)
 	elif g.id == "mcooler": S.cooler_cap = int(S.cooler_cap) + 10; S.gear[g.id] = 1
 	else: S.gear[g.id] = 1
+	if g.id == "skiff": add_news("Local Angler Buys Used Skiff; Lou Names It After a Coffee Can")
+	if g.id == "kayak": add_news("Kayak Spotted on Mullet Canal; Ducks 'Concerned'")
 	if g.has("rod"): S.rod = maxi(int(S.rod), int(g.rod))
 	for b in baits:
 		if b.get("gear", "") == g.id: S.bait = b.id
@@ -284,4 +302,5 @@ func fill_order() -> int:
 	if m.size() < o.count: return 0
 	for c in m.slice(0, int(o.count)): S.cooler.erase(c)
 	S.cash += int(o.pay); S.rep = int(S.rep) + 3; S.order.done = true; S.stats.orders += 1
+	if randf() < 0.3: add_news(["Bait Shop Owner 'Satisfied for Once,' Customers Report", "Lou's Bait & Tackle Fills Mysterious Order; Questions Remain"].pick_random())
 	return int(o.pay)

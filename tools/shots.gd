@@ -37,6 +37,8 @@ func _run() -> void:
 		await _save_test(); get_tree().quit(); return
 	if "gear" in OS.get_cmdline_user_args():
 		await _gear_test(); get_tree().quit(); return
+	if "gazette" in OS.get_cmdline_user_args():
+		await _gazette_test(); get_tree().quit(); return
 	if "act2" in OS.get_cmdline_user_args():
 		await _act2_test(); get_tree().quit(); return
 	if "pose" in OS.get_cmdline_user_args():
@@ -430,3 +432,18 @@ func _act2_test() -> void:
 	print("finished: ", S.act2.finished, " goal: '", Story.goal_text(), "'")
 	sh.tab = "note"; sh._rebuild(); sh.close(); sh.open(); sh.tab = "note"; sh._rebuild(); await _wait(10); await _shot("a2-10-note")
 	Game.save_game(); Game.load_game(); print("after reload: act2 ", S.act2, " trophies ", Game.S.trophies)
+
+## The Gazette: headlines from a legend, a purchase and the next day's Slam, the pop-up, and the journal's Gazette page.
+func _gazette_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.cash = 500
+	_view(Vector2(10.0, 16.35), PI / 2, 0.4, -0.3, 8.0); await _wait(10)
+	Story.on_catch({ "n": "Old Whiskers", "w": 31.0, "spot": 1, "junk": false, "legend": true, "mutant": false })
+	await _wait(40); await _shot("gz-1-legend-toast")
+	Game.buy(Game.gear.filter(func(g): return g.id == "kayak")[0])
+	S.day = 5; S.min = 5 * 1440.0 - 1.0; await _wait(30)
+	print("day ", S.day, " news: ", S.news.map(func(n): return "%d %s" % [int(n.day), n.text]))
+	await _wait(400); await _shot("gz-2-slam-eve-toast")
+	main.hud.toggle_journal(); main.hud.toggle_journal(); await _wait(5); await _shot("gz-3-gazette-page")
+	main.hud.toggle_journal(); print("journal closed: ", not main.hud.journal.visible)
+	Game.save_game(); Game.load_game(); print("after reload: ", Game.S.news.size(), " headlines, first day type ", typeof(Game.S.news[0].day))
