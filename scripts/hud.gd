@@ -153,9 +153,9 @@ func show_catch(c: Dictionary) -> void:
 	if String(c.note) != "": lines.append(String(c.note))
 	if Game.S.gear.has("camera") and not c.junk: lines.append("Snap! You got a photo for the regulars at Lou's.")
 	lines.append("\nCaught at %s" % Game.spots.get(int(c.spot), { "name": "?" }).name)
-	if c.release: lines.append("[F] Let it go")
-	elif Game.cooler_full(): lines.append("Your cooler's full.  [F] Let it go")
-	else: lines.append("[F] Into the cooler (%d/%d)    [Backspace] Let it go" % [Game.S.cooler.size() + 1, Game.S.cooler_cap])
+	if c.release: lines.append("[Enter] Let it go")
+	elif Game.cooler_full(): lines.append("Your cooler's full.  [Enter] Let it go")
+	else: lines.append("[Enter] Into the cooler (%d/%d)    [Backspace] Let it go" % [Game.S.cooler.size() + 1, Game.S.cooler_cap])
 	card_body.text = "\n".join(lines)
 	(card.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color("#d9a521") if c.legend else Color("#2b7ea6")
 	card.visible = true

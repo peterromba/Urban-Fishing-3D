@@ -98,7 +98,7 @@ func popups(max_n := 6) -> void:
 	for i in max_n:
 		await fr(2)
 		if M.hud.card_open():
-			await tap("action"); continue
+			await tap("keep"); continue
 		var sh: Shop = M.hud.shop
 		if sh.visible and sh.tab == "page":
 			L("PAGE: " + page_text().left(400))
@@ -366,7 +366,7 @@ func cast_once(wait_max := 45.0) -> String:
 	if M.hud.card_open():
 		var c: Dictionary = M.catch_c
 		ev("landed")
-		await tap("action"); await fr(3)
+		await tap("keep"); await fr(3)
 		if M.hud.shop.visible: await popups()
 		catches_at[int(c.spot)] = int(catches_at.get(int(c.spot), 0)) + 1
 		return "%s%s %.1f lb $%d" % [c.n, " (junk)" if c.junk else "", float(c.w), int(c.value)]

@@ -659,7 +659,8 @@ func _process(dt: float) -> void:
 		return
 	if hud.card_open():
 		player.locked = true
-		if Input.is_action_just_pressed("action"): _keep_catch()
+		# Enter keeps it, not F: F is what you were mashing to reel it in
+		if Input.is_action_just_pressed("keep"): _keep_catch()
 		elif Input.is_action_just_pressed("cancel"): _let_go(catch_c)
 		f.update(dt)
 		return

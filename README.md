@@ -21,6 +21,7 @@ It uses the Forward+ renderer, so it needs a graphics card with Vulkan (almost a
 | Move the cast marker while aiming | WASD | Left stick |
 | Twitch the lure, pull against a fish | A / D | Left stick |
 | Reel your line in | Backspace | B |
+| Put a catch in the cooler (Backspace lets it go) | Enter | Y |
 | Switch bait | B | X |
 | Launch or land your kayak or skiff | K | Y |
 | Journal (twice for the Gazette, three times for the Wall of Fame) | J | Back |
