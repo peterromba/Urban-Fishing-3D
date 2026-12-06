@@ -5,6 +5,7 @@ var town: Town3D
 var lous: Lous
 var player: Player
 var fishing: Fishing
+var wild: Wildlife
 var hud: Hud
 var guards: Guards
 var boats: Boats
@@ -64,6 +65,7 @@ func _ready() -> void:
 	traffic = Traffic.new(); traffic.player = player; traffic.fishing = fishing; traffic.busy = busy; add_child(traffic); traffic.setup()
 	traffic.hit_player.connect(_knocked_down)
 	folk = Townsfolk.new(); folk.player = player; add_child(folk); folk.setup()
+	wild = Wildlife.new(); wild.player = player; wild.fishing = fishing; wild.town = town; add_child(wild); wild.setup()
 	harbor = Harbor.new(); harbor.player = player; harbor.fishing = fishing; harbor.busy = busy; add_child(harbor); harbor.setup(boats)
 	harbor.hit_player.connect(_capsized)
 	if Game.S.has("x"):
@@ -222,6 +224,22 @@ func _talk_oldtimer() -> void:
 	_save()
 	hud.shop.show_page([["h3", "The old-timer by the canal bridge"], ["h2", "\"C'mere. I'll tell you something.\"" if fresh else "\"Like I said…\""], ["quote", tip.t],
 		["sub", ("He'll tell you more once you're better known around here (%d rep). Tell your fish stories at Lou's to build a name." % int(nxt.rep)) if nxt != null else "He's told you everything he knows. Probably."]], "Thanks, old-timer")
+
+## One of Ironwater's locals (Places.LOCALS): the next tip your rep has earned, or one you've heard before.
+func _talk_local(id: String) -> void:
+	var l: Dictionary = Places.LOCALS[id]
+	if not (Game.S.get("locals") is Dictionary): Game.S.locals = {}
+	var heard := int(Game.S.locals.get(id, 0))
+	var avail: Array = l.tips.filter(func(tp): return int(Game.S.rep) >= int(tp[0]))
+	var fresh: bool = avail.size() > heard
+	var tip: Array = avail[heard] if fresh else avail.pick_random()
+	if fresh: Game.S.locals[id] = heard + 1
+	var nxt := -1
+	for tp in l.tips:
+		if int(tp[0]) > int(Game.S.rep): nxt = int(tp[0]); break
+	_save()
+	var sub := String(l.about) + " " + (("Come back when you're better known around here (%d rep)." % nxt) if nxt >= 0 and not fresh else ("There's more where that came from, once you're better known (%d rep)." % nxt) if nxt >= 0 else "That's everything. Come and sit anyway.")
+	hud.shop.show_page([["h3", l.title], ["h2", l.first if heard == 0 else (l.again as Array).pick_random()], ["quote", "\"" + String(tip[1]) + "\""], ["sub", sub]], l.thanks)
 
 ## Rosa Delgado at the end of the Municipal Pier: a tip about the bay each visit (the 2D game's tips2.json).
 func _talk_rosa() -> void:
@@ -625,7 +643,7 @@ func _process(dt: float) -> void:
 	if title != null:
 		# the town carries on behind the title: water, cars, boats and the weather
 		weather.update(dt, title.cam.global_position if title.cam else player.global_position, player.global_position, false)
-		boats.update(); traffic.update(dt); folk.update(dt); harbor.update(dt); lous.update(dt, player.global_position)
+		boats.update(); traffic.update(dt); folk.update(dt); wild.update(dt); harbor.update(dt); lous.update(dt, player.global_position)
 		return
 	var cam := get_viewport().get_camera_3d()
 	weather.update(dt, cam.global_position if cam else player.global_position, player.global_position, lous.inside(player.tile_pos()) or Drain.inside(player.tile_pos()))
@@ -633,6 +651,7 @@ func _process(dt: float) -> void:
 	boats.update()
 	traffic.update(dt)
 	folk.update(dt)
+	wild.update(dt)
 	harbor.update(dt)
 	drain.update()
 	parts.update(dt)
@@ -680,6 +699,7 @@ func _process(dt: float) -> void:
 			elif not player.in_boat() and Places.at_outfitter(player.tile_pos()): hud.shop.open_dot()
 			elif not player.in_boat() and Places.at_motel(player.tile_pos()): _open_motel()
 			elif not player.in_boat() and Places.at_walt(player.tile_pos(), player.face): _talk_walt()
+			elif not player.in_boat() and Places.local_at(player.tile_pos(), player.face) != "": _talk_local(Places.local_at(player.tile_pos(), player.face))
 			elif not player.in_boat() and Places.at_oldtimer(player.tile_pos(), player.face): _talk_oldtimer()
 			elif not player.in_boat() and Places.at_rosa(player.tile_pos(), player.face): _talk_rosa()
 			elif not player.in_boat() and Places.stop_near(player.tile_pos()) >= 0: _open_coach(Places.stop_near(player.tile_pos()))

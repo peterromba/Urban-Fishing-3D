@@ -82,6 +82,7 @@ func setup() -> void:
 	for r in Places.regulars():
 		var a := _make_angler(rng, r.at, r.d, r.look)
 		a.walt = true
+		if r.has("hours"): a.hours = r.hours
 		var bucket := CylinderMesh.new(); bucket.top_radius = 0.17; bucket.bottom_radius = 0.14; bucket.height = 0.42
 		Figure._m(a.root, bucket, Figure.mat(Color(r.bucket), 0.7), Vector3(0.45, 0.21, 0.25))
 		anglers.append(a)
@@ -232,10 +233,11 @@ func update(dt: float) -> void:
 			for k in 4: w.dog_legs[k].rotation.x = sin(w.phase * 1.4 + k * PI) * (0.5 if w.moving else 0.0)
 			w.dog_tail.rotation.z = sin(t * 9.0 + w.owl * 10.0) * 0.5
 	for a in anglers:
-		var on: bool = _fishing_now(a, h) or a.has("walt")
+		var on: bool = (Places.in_hours(a.hours, h) if a.has("hours") else true) if a.has("walt") else _fishing_now(a, h)
 		var near: bool = (a.at as Vector2).distance_to(pp) < NEAR
 		# they pack up and turn up while you're away
-		if (a.at as Vector2).distance_to(pp) > 12.0 or not a.has("on"): a.on = on
+		# (the locals with set hours keep to them, so they are there whenever you can talk to them)
+		if a.has("hours") or (a.at as Vector2).distance_to(pp) > 12.0 or not a.has("on"): a.on = on
 		var show: bool = a.on and near
 		(a.root as Node3D).visible = show; (a.float as Node3D).visible = show; (a.line as MeshInstance3D).visible = show
 		if not show: continue

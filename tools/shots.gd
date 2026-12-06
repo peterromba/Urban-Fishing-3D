@@ -54,6 +54,41 @@ func _run() -> void:
 				print("spot ", sp[0], " ", nm, " ", sp[1])
 				_view(sp[1] + Vector2(0, 3.0), -PI / 2, 0.2, -0.7, 13.0); await _wait(30); main.hud.shop.close(); await _wait(3); await _shot("pond-3-%d" % sp[0])
 		get_tree().quit(); return
+	if "wild" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; Game.S.sneak_lesson = true; main.hud.shop.close()
+		main.guards.process_mode = Node.PROCESS_MODE_DISABLED
+		var w: Wildlife = main.wild
+		print("ducks ", w.ducks.size(), " herons ", w.herons.size())
+		if w.ducks.size() > 0:
+			var d: Dictionary = w.ducks[0]
+			_view(d.pos + Vector2(0, 5.0), -PI / 2, 0.25, -0.3, 6.0); await _wait(40); await _shot("wild-1-ducks")
+		if w.herons.size() > 0:
+			var h: Dictionary = w.herons[0]
+			_view(h.pos + Vector2(4.2, 4.2), -PI * 0.75, 0.0, -0.25, 5.0); await _wait(30); await _shot("wild-2-heron")
+		# a fish jump: stand by the water and wait for one, then catch it mid-air
+		_view(Vector2(13.0, 20.5), -PI / 2, 0.3, -0.35, 8.0)
+		for k in 600:
+			w.jump_t = minf(w.jump_t, 0.5)
+			await _wait(1)
+			if not w.jump.is_empty() and w.jump.t > w.jump.len * 0.4:
+				var jp: Vector2 = w.jump.a
+				print("jump at ", jp, " ", w.jump.len)
+				main.player.yaw = -(jp - main.player.tile_pos()).angle() + PI / 2 + PI
+				await _shot("wild-3-jump"); break
+		await _wait(30); await _shot("wild-4-ring")
+		get_tree().quit(); return
+	if "locals" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; main.hud.shop.close()
+		main.guards.process_mode = Node.PROCESS_MODE_DISABLED
+		Game.S.min = 11 * 60.0
+		_view(Vector2(26.5, 79.0), -PI / 2, 0.4, -0.3, 5.0); await _wait(40); await _shot("locals-1-marge")
+		main._talk_local("marge"); await _wait(10); await _shot("locals-2-marge-talk")
+		main.hud.shop.close(); await _wait(5)
+		Game.S.min = 22 * 60.0
+		_view(Vector2(46.4, 94.2), 0.3, -0.5, -0.2, 5.0); await _wait(40); await _shot("locals-3-hector")
+		Game.S.rep = 60
+		main._talk_local("hector"); await _wait(10); await _shot("locals-4-hector-talk")
+		get_tree().quit(); return
 	if "floor" in OS.get_cmdline_user_args():
 		Game.S.bait_tip = true; main.hud.shop.close()
 		_view(Vector2(48.0, 29.6), 0.0, 0.35, -0.35, 4.5); await _wait(40); await _shot("floor-1")

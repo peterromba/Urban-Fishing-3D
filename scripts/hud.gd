@@ -307,6 +307,8 @@ func _idle_prompt() -> String:
 		if Places.at_outfitter(p): return "[F] Calder River Outfitters: sell your catch, buy gear"
 		if Places.at_motel(p): return "[F] Riverview Motor Inn: rest"
 		if Places.at_walt(p, pl.face): return "[F] Talk to Walt"
+		var lc := Places.local_at(p, pl.face)
+		if lc != "": return "[F] Talk to %s" % Places.LOCALS[lc].name.split(" ")[0]
 		if Places.at_oldtimer(p, pl.face): return "[F] Talk to the old-timer"
 		if Places.at_rosa(p, pl.face): return "[F] Talk to Rosa"
 		var st := Places.stop_near(p)

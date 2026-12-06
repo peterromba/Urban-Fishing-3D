@@ -28,9 +28,52 @@ static func stops() -> Array: return STOPS[Town.level]
 ## The regulars who fish the same spot every day and give you tips: where, which way the water is, and how they look.
 static func regulars() -> Array:
 	if Town.level == 1:
-		return [{ "at": WALT, "d": Vector2(1, 0), "bucket": "#e8e2d0", "look": { "shirt": Color("#7a3b3b"), "pants": Color("#4a4f57"), "hair": Color("#d8d4cc"), "hat": Color("#3d5a73"), "girth": 1.15, "skin": Color("#c98d6a") } }]
+		var out := []
+		for k in LOCALS: out.append({ "at": LOCALS[k].at, "d": LOCALS[k].d, "bucket": LOCALS[k].bucket, "look": LOCALS[k].look, "hours": LOCALS[k].hours })
+		return out + [{ "at": WALT, "d": Vector2(1, 0), "bucket": "#e8e2d0", "look": { "shirt": Color("#7a3b3b"), "pants": Color("#4a4f57"), "hair": Color("#d8d4cc"), "hat": Color("#3d5a73"), "girth": 1.15, "skin": Color("#c98d6a") } }]
 	return [{ "at": OLDTIMER, "d": Vector2(0, 1), "bucket": "#2c5f8a", "look": { "shirt": Color("#2c5f8a"), "pants": Color("#6b5a45"), "hair": Color("#e8e6e0"), "hat": Color("#c9b98f"), "girth": 1.25, "skin": Color("#d9a27c"), "shoes": Color("#5a4632") } },
 		{ "at": ROSA, "d": Vector2(0.3, 1).normalized(), "bucket": "#e9e4d8", "look": { "shirt": Color("#e2583e"), "pants": Color("#fbf3e2"), "hair": Color("#3a2a22"), "long_hair": true, "hat": Color("#fbf3e2"), "girth": 1.05, "skin": Color("#b97f5a"), "shorts": true } }]
+
+## Ironwater's other regulars: each has a spot, the hours they keep, and tips that open up as your rep
+## grows (rep is what you've built in both towns). The last of each is a bit of their own story.
+const LOCALS := {
+	"marge": { "name": "Marge Kowalski", "title": "Marge Kowalski · Founders Park Pond, mornings to supper",
+		"at": Vector2(26.5, 77.6), "d": Vector2(0, -1), "hours": [6.0, 19.0], "bucket": "#c9603a", "thanks": "Thanks, Marge",
+		"look": { "shirt": Color("#8e6bbf"), "pants": Color("#3d5a73"), "hair": Color("#cfcac2"), "long_hair": true, "girth": 1.2, "skin": Color("#e3b08e"), "shoes": Color("#f2f2f2") },
+		"first": "\"New face. Sit down before the geese get your sandwich.\"", "again": ["\"Back again? Good.\"", "\"There you are.\"", "\"The bluegills missed you.\""],
+		"about": "Marge ran a loom at the woolen mill for thirty-one years, until it closed. She's fished this pond every day since.",
+		"tips": [[0, "Bluegill and crappie in here bite all day. Bread or worms, close to the lily pads. Kids' pond, they call it. The kids don't know what else is in it."],
+			[6, "The mill race behind the old mill comes straight out of the reservoir, so it runs cold. That's why there's trout in it. The foreman knocks off at five. The watchman and his dog don't start until nine."],
+			[15, "There's a carp in this pond older than me. Old Founder. Only comes up at night, and only for bread. The park gets locked at dark, but the fence behind the bandstand is more of a suggestion."],
+			[30, "The brewery's cooling pond is warm all year, from the tanks. The carp in there eat spent grain and get big as dogs. Go during tour hours with a lanyard on and nobody looks at you twice."],
+			[50, "In the mill, the race ran under the floor. I could feel the water through my shoes all day. Something big lived down there even then. We called it the Foreman, because it showed up at five on the dot."],
+			[80, "The ballpark's splash pool gets stocked for the kids' fishing derby in June, and nobody ever fishes it out. Between five and ten, the whole town is watching the game. Lures."],
+			[120, "My Stan caught Old Founder once, in 1971, and put him back. Said a fish that old had earned it. When you catch him, and you will, you do what you like. But I'd want to hear about it."]] },
+	"hector": { "name": "Hector Ruiz", "title": "Hector Ruiz · under the I-90 viaduct, 8 PM to 3 AM",
+		"at": Vector2(47.6, 94.5), "d": Vector2(1, 0), "hours": [20.0, 3.0], "bucket": "#f2b134", "thanks": "Thanks, Hector",
+		"look": { "shirt": Color("#e9a03b"), "pants": Color("#4a4f57"), "hair": Color("#2b2320"), "hat": Color("#f2b134"), "girth": 1.1, "skin": Color("#b97f5a"), "shoes": Color("#5a4632") },
+		"first": "\"Careful. The rail's loose there. I'd know, I painted it.\"", "again": ["\"Pull up some concrete.\"", "\"Walleye are under the lights.\"", "\"You're up late.\""],
+		"about": "Hector paints the I-90 viaduct by day, a little more of it every year. At night he fishes under it.",
+		"tips": [[0, "Walleye sit right on the edge of the light from the deck lamps after dark, where the shadow starts. Worms, or a lure, and cast so it swings through the line."],
+			[6, "Sturgeon come up the river at night. Big ones. You let every one of them go. This whole town will hear about it if you don't, and so will I."],
+			[15, "The spillway boil under the dam gates is where the flatheads live. Old Rivet's the biggest. Hot dogs, at night, as close to the gates as the wing walls let you. The ranger goes home at nine."],
+			[30, "With a boat you can sit right under the deck, between the piers, out of the current. That's where the Ghost is. Kayak's fine. Lou sent you up here with one, right?"],
+			[50, "The Viaduct Ghost is a lake sturgeon, longer than my truck. Worms, at night, on the bottom under the deck. You'll feel it like you snagged a car. You won't have."],
+			[80, "The Mayor is a muskie in the reservoir. Dawn and dusk only, lures only, and a real rod. I've had him to the boat twice. Twice he looked at me and left."],
+			[120, "I painted my name on the underside of the third span in 1998, where only the fish can read it. Thirty years I've been painting this bridge. I'll finish it someday, and then I'll start again at the other end."]] },
+}
+
+static func locals_here() -> Array: return LOCALS.keys().filter(func(k): return Town.level == 1)
+static func in_hours(hr: Array, h: float) -> bool:
+	return (h >= hr[0] and h < hr[1]) if hr[0] < hr[1] else (h >= hr[0] or h < hr[1])
+
+## The Ironwater local you're facing, standing close, while they're out fishing, or "".
+static func local_at(p: Vector2, face: float) -> String:
+	if Town.level != 1: return ""
+	for k in LOCALS:
+		var l: Dictionary = LOCALS[k]
+		if _facing(p, face, l.at) and in_hours(l.hours, Game.hour()): return k
+	return ""
 
 ## Close to someone and turned toward them, so F still casts when you fish beside them.
 static func _facing(p: Vector2, face: float, who: Vector2) -> bool:
