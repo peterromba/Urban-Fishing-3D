@@ -84,6 +84,18 @@ func _run() -> void:
 			pl.yaw = -pl.face + PI / 2 - 0.4; pl.pitch = -0.2; pl.dist = 4.0; pl.arm.spring_length = 4.0
 			await _wait(4); await _shot("ride-%s-3-front-still" % r)
 		get_tree().quit(); return
+	if "roof" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; main.hud.shop.close()
+		_view(Vector2(48.0, 33.5), -PI / 2, 0.2, -0.75, 12.0); await _wait(40); await _shot("roof-1")
+		_view(Vector2(48.0, 33.5), -PI / 2, 2.6, -0.45, 14.0); await _wait(20); await _shot("roof-2")
+		get_tree().quit(); return
+	if "counter" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; main.hud.shop.close()
+		var cs: Vector2 = main.lous.counter_spot()
+		_view(cs + Vector2(-0.3, 0.2), -PI / 2, 0.7, -0.3, 3.0); await _wait(40); main.hud.shop.close(); await _wait(5); await _shot("counter-1")
+		_view(cs + Vector2(0.0, 0.2), -PI / 2, 1.5, -0.1, 3.2); await _wait(20); main.hud.shop.close(); await _wait(5); await _shot("counter-2-side")
+		_view(cs + Vector2(0.0, 1.5), -PI / 2, 0.4, -0.05, 2.0); await _wait(20); await _shot("counter-3-feet")
+		get_tree().quit(); return
 	if "wild" in OS.get_cmdline_user_args():
 		Game.S.bait_tip = true; Game.S.sneak_lesson = true; main.hud.shop.close()
 		main.guards.process_mode = Node.PROCESS_MODE_DISABLED

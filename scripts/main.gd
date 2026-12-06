@@ -566,9 +566,10 @@ func _apply_time(dt: float) -> void:
 	env.fog_light_color = Color("#cfe6f2").lerp(Color("#7a858d"), grey).lerp(Color("#0c1428"), dk)
 	env.fog_density = 0.0009 + rain * 0.009 + heavy * 0.0012
 	# morning mist lying low over the water
-	env.fog_height = 0.05
-	env.fog_height_density = mist * 2.2
-	env.fog_light_color = env.fog_light_color.lerp(Color("#e4ebee"), mist * 0.75 * (1.0 - dk * 0.6))
+	# (a light haze you can see the water through, not a white blanket filling the canals)
+	env.fog_height = -0.35
+	env.fog_height_density = mist * 0.8
+	env.fog_light_color = env.fog_light_color.lerp(Color("#e4ebee"), mist * 0.45 * (1.0 - dk * 0.6))
 	env.tonemap_exposure = lerpf(0.95, 1.3, dk) * (1.0 - grey * 0.22 * (1.0 - dk))
 	if Town.level == 1: town.update_iw(dt, clampf(Game.darkness() / 0.4, 0.0, 1.0))
 	night_t -= dt
