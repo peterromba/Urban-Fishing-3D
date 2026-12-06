@@ -90,8 +90,10 @@ func _mesh_node(st: SurfaceTool, mat: Material, shadows := true) -> MeshInstance
 func _ground() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bank := Color("#8a7a5c")
+	_find_natural()
 	for y in Town.MH:
 		for x in Town.MW:
+			if natural[Town.idx(x, y)]: _natural_tile(st, x, y); continue
 			var t := Town.t_at(x, y)
 			var h := top_h(x, y)
 			var wet := is_water(t) or is_deck(x, y)
@@ -151,6 +153,146 @@ func _side(st: SurfaceTool, x: int, y: int, d: Vector2i, top: float, bot: float,
 		Vector2i(0, 1): a = Vector2(x, y + 1); b = Vector2(x + 1, y + 1)
 		_: a = Vector2(x + 1, y); b = Vector2(x, y)
 	_quad(st, w3(a.x, a.y, top), w3(b.x, b.y, top), w3(b.x, b.y, bot), w3(a.x, a.y, bot), c, Rect2(0, 0, 1, 1), Vector2(k, 0))
+
+# ---------- natural ponds and lakes: round, sloping dirt banks ----------
+## Ponds and lakes with grass, sand or bushes round them (not the concrete canals) get a smooth bed that
+## slopes up into a rounded shoreline, instead of square tiles and straight dirt walls. Only the look
+## changes: where you can stand and cast still goes by the tiles.
+const SOFT := [T.GRASS, T.SAND, T.BUSH, T.TREE, T.FAIR, T.PATH, T.HIDE]
+const SUB := 4                       # each tile split 4 x 4 near a natural shore
+var natural := PackedByteArray()     # tiles drawn as a smooth natural shore
+var wmask := PackedFloat32Array()    # water (1) or not (0), blurred over the 3 x 3 tiles round each tile
+var nbot := PackedFloat32Array()     # the bed's depth under each tile, carried a tile out onto the bank
+
+func _find_natural() -> void:
+	var n := Town.MW * Town.MH
+	natural.resize(n); natural.fill(0)
+	# which water regions have soft banks: most of the land touching them is grass, sand and the like
+	var soft := {}
+	var hard := {}
+	for y in Town.MH:
+		for x in Town.MW:
+			if not is_water(Town.t_at(x, y)) or is_deck(x, y): continue
+			var r := Town.region[Town.idx(x, y)]
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx: int = x + d.x
+				var ny: int = y + d.y
+				if not Town.inb(nx, ny): continue
+				var nt := Town.t_at(nx, ny)
+				if is_water(nt) or is_deck(nx, ny): continue
+				if nt in SOFT: soft[r] = int(soft.get(r, 0)) + 1
+				else: hard[r] = int(hard.get(r, 0)) + 1
+	var nat := {}
+	for r in soft:
+		if r != 0 and float(soft[r]) >= 0.7 * float(soft[r] + int(hard.get(r, 0))): nat[r] = true
+	# the water of those regions, and the soft land right round it
+	var mask := PackedFloat32Array(); mask.resize(n)
+	for y in Town.MH:
+		for x in Town.MW:
+			var i := Town.idx(x, y)
+			var t := Town.tile[i]
+			if is_water(t) and not is_deck(x, y) and nat.has(Town.region[i]):
+				natural[i] = 1; mask[i] = 1.0
+	var ring := PackedByteArray(); ring.resize(n)
+	for y in Town.MH:
+		for x in Town.MW:
+			var i := Town.idx(x, y)
+			if natural[i] or not (Town.tile[i] in SOFT): continue
+			for oy in range(-1, 2):
+				for ox in range(-1, 2):
+					if Town.inb(x + ox, y + oy) and natural[Town.idx(x + ox, y + oy)] and mask[Town.idx(x + ox, y + oy)] > 0.0: ring[i] = 1
+	for i in n: if ring[i]: natural[i] = 1
+	# next to other water (a canal, a dock) the tile stays square, so the two beds meet
+	for y in Town.MH:
+		for x in Town.MW:
+			var i := Town.idx(x, y)
+			if not natural[i]: continue
+			for oy in range(-1, 2):
+				for ox in range(-1, 2):
+					var nx := x + ox; var ny := y + oy
+					if not Town.inb(nx, ny): continue
+					var j := Town.idx(nx, ny)
+					var nt := Town.tile[j]
+					if not natural[j] and (is_water(nt) or is_deck(nx, ny)): natural[i] = 2
+	for i in n: if natural[i] == 2: natural[i] = 0
+	# the blurred water mask and the bed depth
+	wmask.resize(n); nbot.resize(n)
+	for y in Town.MH:
+		for x in Town.MW:
+			var i := Town.idx(x, y)
+			var sum := 0.0
+			var deep := 0.0
+			var cnt := 0
+			for oy in range(-1, 2):
+				for ox in range(-1, 2):
+					var nx := clampi(x + ox, 0, Town.MW - 1); var ny := clampi(y + oy, 0, Town.MH - 1)
+					var j := Town.idx(nx, ny)
+					var wv := 1.0 if is_water(Town.tile[j]) and not is_deck(nx, ny) else 0.0
+					sum += wv
+					if wv > 0.0: deep += bottom_h(nx, ny); cnt += 1
+			wmask[i] = sum / 9.0
+			nbot[i] = deep / cnt if cnt > 0 else -1.28
+
+## The field at a point in tile units, bilinear between tile centres.
+func _field(arr: PackedFloat32Array, p: Vector2) -> float:
+	var q := p - Vector2(0.5, 0.5)
+	var x0 := floori(q.x); var y0 := floori(q.y)
+	var fx := q.x - x0; var fy := q.y - y0
+	var a := arr[Town.idx(clampi(x0, 0, Town.MW - 1), clampi(y0, 0, Town.MH - 1))]
+	var b := arr[Town.idx(clampi(x0 + 1, 0, Town.MW - 1), clampi(y0, 0, Town.MH - 1))]
+	var c := arr[Town.idx(clampi(x0, 0, Town.MW - 1), clampi(y0 + 1, 0, Town.MH - 1))]
+	var d := arr[Town.idx(clampi(x0 + 1, 0, Town.MW - 1), clampi(y0 + 1, 0, Town.MH - 1))]
+	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), fy)
+
+## The height of a natural shore at a point: the bank stays level on land and slopes down into the water.
+func _soft_h(p: Vector2) -> float:
+	var w := _field(wmask, p)
+	var s := smoothstep(0.42, 0.9, w)
+	return lerpf(0.02, _field(nbot, p), s)
+
+## The colour of a natural bank by height: grass down to the edge, a band of damp dirt, then the bed.
+func _soft_col(h: float, land: Color, bank: Color, bed: Color) -> Color:
+	if h > -0.03: return land
+	if h > -0.35: return land.lerp(bank, (-0.03 - h) / 0.32)
+	if h > WL: return bank.lerp(bank.darkened(0.15), (-0.35 - h) / (-0.35 - WL))
+	return bank.darkened(0.15).lerp(bed.darkened(0.3), clampf((WL - h) / 1.4, 0.0, 1.0))
+
+func _natural_tile(st: SurfaceTool, x: int, y: int) -> void:
+	var t := Town.t_at(x, y)
+	var land := Color(COL.get(t if not is_water(t) else T.GRASS, "#7fb069"))
+	var lk := ground_kind(t if not is_water(t) else T.GRASS)
+	var bank := Color("#8a7a5c")
+	var bed := Color("#6b6544")
+	var hs := []
+	for j in SUB + 1:
+		var row := []
+		for i in SUB + 1: row.append(_soft_h(Vector2(x + float(i) / SUB, y + float(j) / SUB)))
+		hs.append(row)
+	for j in SUB:
+		for i in SUB:
+			var x0 := x + float(i) / SUB; var x1 := x + float(i + 1) / SUB
+			var y0 := y + float(j) / SUB; var y1 := y + float(j + 1) / SUB
+			var h00: float = hs[j][i]; var h10: float = hs[j][i + 1]; var h11: float = hs[j + 1][i + 1]; var h01: float = hs[j + 1][i]
+			var avg := (h00 + h10 + h11 + h01) / 4.0
+			var k := lk if avg > -0.25 else 8 if avg > WL - 0.15 else 10
+			var vs := [Vector3(x0 * TS, h00, y0 * TS), Vector3(x1 * TS, h10, y0 * TS), Vector3(x1 * TS, h11, y1 * TS), Vector3(x0 * TS, h01, y1 * TS)]
+			var n: Vector3 = ((vs[3] as Vector3) - vs[0]).cross((vs[1] as Vector3) - vs[0]).normalized()
+			st.set_normal(n); st.set_uv2(Vector2(k, 0))
+			for q in [0, 1, 2, 0, 2, 3]:
+				st.set_color(_soft_col((vs[q] as Vector3).y, land, bank, bed)); st.set_uv(Vector2(q % 2, q / 2)); st.add_vertex(vs[q])
+	# a skirt down the edges that meet square tiles, so there's never a crack between the two
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var nx: int = x + d.x; var ny: int = y + d.y
+		if not Town.inb(nx, ny) or natural[Town.idx(nx, ny)]: continue
+		for i in SUB:
+			var a: Vector2; var b: Vector2
+			match d:
+				Vector2i(1, 0): a = Vector2(x + 1, y + float(i + 1) / SUB); b = Vector2(x + 1, y + float(i) / SUB)
+				Vector2i(-1, 0): a = Vector2(x, y + float(i) / SUB); b = Vector2(x, y + float(i + 1) / SUB)
+				Vector2i(0, 1): a = Vector2(x + float(i) / SUB, y + 1); b = Vector2(x + float(i + 1) / SUB, y + 1)
+				_: a = Vector2(x + float(i + 1) / SUB, y); b = Vector2(x + float(i) / SUB, y)
+			var ha := _soft_h(a); var hb := _soft_h(b)
+			_quad(st, Vector3(a.x * TS, ha, a.y * TS), Vector3(b.x * TS, hb, b.y * TS), Vector3(b.x * TS, -3.0, b.y * TS), Vector3(a.x * TS, -3.0, a.y * TS), bank.darkened(0.1), Rect2(0, 0, 1, 1), Vector2(8, 0))
 
 ## Which surface pattern the ground shader draws on a tile.
 static func ground_kind(t: int) -> int:

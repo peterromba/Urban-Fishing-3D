@@ -40,6 +40,20 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "ponds" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; Game.S.sneak_lesson = true; main.hud.shop.close()
+		var nat := 0
+		for v in main.town.natural: if v: nat += 1
+		print("natural tiles ", nat)
+		_view(Vector2(13.0, 20.5), -PI / 2, 0.3, -0.45, 9.0); await _wait(40); await _shot("pond-1-maple")
+		_view(Vector2(13.0, 20.5), -PI / 2, 2.4, -0.75, 16.0); await _wait(20); await _shot("pond-2-maple-high")
+		main.guards.process_mode = Node.PROCESS_MODE_DISABLED
+		for sp in MapView.spots():
+			var nm: String = String(sp[2])
+			if nm.contains("Pond") or nm.contains("Lake") or nm.contains("Lagoon") or nm.contains("Hole"):
+				print("spot ", sp[0], " ", nm, " ", sp[1])
+				_view(sp[1] + Vector2(0, 3.0), -PI / 2, 0.2, -0.7, 13.0); await _wait(30); main.hud.shop.close(); await _wait(3); await _shot("pond-3-%d" % sp[0])
+		get_tree().quit(); return
 	if "floor" in OS.get_cmdline_user_args():
 		Game.S.bait_tip = true; main.hud.shop.close()
 		_view(Vector2(48.0, 29.6), 0.0, 0.35, -0.35, 4.5); await _wait(40); await _shot("floor-1")
