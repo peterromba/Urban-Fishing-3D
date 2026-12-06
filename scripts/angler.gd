@@ -50,6 +50,10 @@ var bib: Node3D
 var speed := 0.0
 var running := false
 var seated := false
+var ride := ""          # "skate" or "bike" while you ride one of them
+var pedal := 0.0        # the bike's crank angle
+var grips: Array = []   # the bike's handlebar grips [left, right], where the hands go
+var push := 0.0         # the board: a kick along with the back foot, 1 down to 0
 var state := "idle"       # the fishing state, as in fishing.gd
 var cast_t := -1.0        # 0..1 through the cast after you let go
 var power := 0.0          # how far the cast is wound up
@@ -331,6 +335,14 @@ func _to(n: Node3D, r: Vector3, k: float) -> void:
 
 ## Two-bone IK for an arm: aims the shoulder and bends the elbow so the hand reaches `target` (global),
 ## with the elbow pointing toward `pole` (a direction in the chest's space). Blends with the arm's FK pose by w.
+## Two-bone leg: the thigh and knee angles that put the ankle at foot (forward, up from the hip).
+func _leg_ik(foot: Vector2) -> Vector2:
+	var d := clampf(foot.length(), absf(THIGH - SHIN) + 0.01, THIGH + SHIN - 0.005)
+	var phi := atan2(foot.x, -foot.y)
+	var alpha := acos(clampf((THIGH * THIGH + d * d - SHIN * SHIN) / (2.0 * THIGH * d), -1.0, 1.0))
+	var knee := acos(clampf((THIGH * THIGH + SHIN * SHIN - d * d) / (2.0 * THIGH * SHIN), -1.0, 1.0))
+	return Vector2(phi + alpha, -(PI - knee))
+
 func _arm_ik(i: int, target: Vector3, pole: Vector3, w: float) -> void:
 	if w <= 0.001: return
 	var sh := shoulders[i]
@@ -372,7 +384,7 @@ func animate(dt: float) -> void:
 	var k := 1.0 - exp(-dt * (26.0 if cast_t >= 0 or hook_t > 0 else 6.0 if state == "power" else 12.0))
 	windup_t = windup_t + dt if state == "power" else 0.0
 	var amt := clampf(speed / 4.2, 0.0, 1.6)
-	var moving := speed > 0.1 and not seated
+	var moving := speed > 0.1 and not seated and ride == ""
 	if moving: walk_t += dt * speed * (2.0 if not running else 1.75)
 	else: walk_t = lerpf(walk_t, roundf(walk_t / PI) * PI, minf(1.0, dt * 8.0))
 	# the rod: together for fishing; take it apart after a little walking about
@@ -383,6 +395,7 @@ func animate(dt: float) -> void:
 	var was_fold := fold
 	fold = move_toward(fold, 0.0 if join else 1.0 if walk_for > 1.2 else fold, dt / 0.75)
 	_set_fold()
+	rod_root.visible = ride == ""    # strapped on your back while you ride
 	var folding := fold > 0.0 and fold < 1.0 and was_fold != fold
 	var p := walk_t
 	var swing := sin(p) * minf(amt, 1.0) * (0.55 if not running else 0.8)
@@ -393,7 +406,24 @@ func animate(dt: float) -> void:
 	var twist := 0.0
 	var stance := 0.0     # how far you sink into a fighting stance
 	if fishing and not moving: stance = 0.25 if state in ["reel", "lift"] else 0.08
-	if not seated:
+	if ride == "bike":
+		# sat on the saddle, the feet going round on the pedals
+		for s in 2:
+			var a := pedal + (0.0 if s == 0 else PI)
+			var foot := Vector2(0.14 + sin(a) * 0.17, -(Rides.SADDLE - 0.3) + cos(a) * 0.17 + 0.07)   # forward, up from the hip
+			var lg := _leg_ik(foot)
+			_to(hips[s], Vector3(lg.x, 0, (0.05 if s == 1 else -0.05)), 1.0); _to(knees[s], Vector3(lg.y, 0, 0), 1.0)
+			_to(ankles[s], Vector3(-(lg.x + lg.y) * 0.7, 0, 0), 1.0)
+		pel_y = Rides.SADDLE
+		lean = -0.42
+	elif ride == "skate":
+		# side-on on the board, knees bent; the back foot kicks along now and then
+		var kick := sin(push * PI)
+		_to(hips[0], Vector3(0.18, 0, -0.2), k); _to(knees[0], Vector3(-0.45, 0, 0), k); _to(ankles[0], Vector3(0.2, 0, 0), k)
+		_to(hips[1], Vector3(0.18 - kick * 0.5, 0, 0.2 - kick * 0.15), k); _to(knees[1], Vector3(-0.45 - kick * 0.3, 0, 0), k); _to(ankles[1], Vector3(0.2, 0, 0), k)
+		pel_y = HIP_Y + 0.05 - kick * 0.06
+		lean = -0.1
+	elif not seated:
 		for s in 2:
 			var ph := p + (0.0 if s == 0 else PI)
 			var th := swing if s == 0 else -swing
@@ -412,14 +442,14 @@ func animate(dt: float) -> void:
 	# the hips roll and sway over the standing leg as you walk, and shift your weight slowly when you stand
 	var roll := 0.0
 	var sway := 0.0
-	if not seated:
+	if not seated and ride == "":
 		if moving:
 			roll = cos(p) * 0.045 * minf(amt, 1.0); sway = -cos(p) * 0.014 * minf(amt, 1.0)
 		else:
 			roll = sin(breath * 0.23) * 0.022; sway = -sin(breath * 0.23) * 0.012
 	pelvis.position.y = lerpf(pelvis.position.y, pel_y, k)
 	pelvis.position.x = lerpf(pelvis.position.x, sway, k)
-	_to(pelvis, Vector3(0, -twist * 0.6, roll), k)
+	_to(pelvis, Vector3(0, (-1.25 if ride == "skate" else -twist * 0.6), roll), k)
 	# --- the upper body and arms: start from the walk, then the rod work on top ---
 	# the spine leans back against the hips so the shoulders stay level, and the chest rises as you breathe
 	var br := sin(breath)
@@ -438,6 +468,12 @@ func animate(dt: float) -> void:
 	var ik_pole := Vector3(-0.6, -0.5, 0.6)
 	var crank_v := 0.0
 	var bail_open := false
+	if ride == "skate":
+		sp.y = 0.3; hd.y = 0.8     # the body side-on, the head turned to look where you're going
+		l_sh = Vector3(0.15, 0, -0.45); l_el = Vector3(0.35, 0, 0); r_sh = Vector3(0.15, 0, 0.45); r_el = Vector3(0.35, 0, 0)
+		hd.x = 0.1
+	elif ride == "bike":
+		sp.x = lean; hd.x = 0.45
 	if paddle != null:
 		# both hands on the paddle shaft, the elbows out
 		r_sh = Vector3(1.1 + paddle_s * 0.35, 0.2, 0.1); r_el = Vector3(0.5, 0, 0)
@@ -507,7 +543,13 @@ func animate(dt: float) -> void:
 	bail.rotation.x = lerpf(bail.rotation.x, -1.2 if bail_open else 0.0, k)
 	# the left hand: on the reel handle while fishing (or the rod butt for the cast), on the paddle shaft in the kayak
 	var want_ik := ik_w
-	if paddle != null:
+	if ride == "bike" and grips.size() == 2:
+		want_ik = 1.0
+		ik_target = (grips[0] as Node3D).global_position
+		_arm_ik(1, (grips[1] as Node3D).global_position, Vector3(1, -0.6, -0.4), 1.0)
+	elif ride == "skate":
+		want_ik = 0.0
+	elif paddle != null:
 		want_ik = 1.0
 		ik_target = paddle.global_transform * Vector3(-0.32, 0, 0)
 		_arm_ik(1, paddle.global_transform * Vector3(0.32, 0, 0), Vector3(1, -0.6, 0.6), 1.0)
@@ -520,4 +562,4 @@ func animate(dt: float) -> void:
 	else:
 		ik_target = knob.global_position
 	left_ik = move_toward(left_ik, want_ik, dt * 5.0)
-	_arm_ik(0, ik_target, ik_pole if paddle == null else Vector3(-1, -0.6, 0.6), left_ik)
+	_arm_ik(0, ik_target, Vector3(-1, -0.6, -0.4) if ride == "bike" else ik_pole if paddle == null else Vector3(-1, -0.6, 0.6), left_ik)

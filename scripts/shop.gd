@@ -454,5 +454,7 @@ func _buy(g: Dictionary) -> void:
 		if g.id == "skiff": Boats.parked()["skiff"] = [Boats.SKIFF_SLIP.x, Boats.SKIFF_SLIP.y, PI / 2, Boats.SKIFF_SLIP.x, Boats.SKIFF_SLIP.y]
 		if g.id == "skiff": hello = "She's yours. First slip on the docks. Don't let her run dry."
 		elif g.id == "kayak": hello = "It's out back. Carry it to any canal and press K."
+		elif g.id == "skate": hello = "Don't break your neck. Press R to hop on."
+		elif g.id == "bike": hello = "Tires are pumped. Press R to ride it."
 	Game.save_game()
 	_rebuild()

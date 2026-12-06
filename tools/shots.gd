@@ -54,6 +54,36 @@ func _run() -> void:
 				print("spot ", sp[0], " ", nm, " ", sp[1])
 				_view(sp[1] + Vector2(0, 3.0), -PI / 2, 0.2, -0.7, 13.0); await _wait(30); main.hud.shop.close(); await _wait(3); await _shot("pond-3-%d" % sp[0])
 		get_tree().quit(); return
+	if "ride" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; Game.S.sneak_lesson = true; main.hud.shop.close()
+		main.guards.process_mode = Node.PROCESS_MODE_DISABLED
+		Game.S.gear["bike"] = true; Game.S.gear["skate"] = true
+		var pl: Player = main.player
+		# the start of the longest straight run of road going east
+		var best := Vector2(44.5, 40.0); var bl := 0
+		for y in Town.MH:
+			var n := 0
+			for x in Town.MW:
+				n = n + 1 if Town.t_at(x, y) == Town.T.ROAD and Town.t_at(x, y - 1) == Town.T.ROAD else 0
+				if n > bl: bl = n; best = Vector2(x - n + 2.5, y + 0.0)
+		print("road run ", bl, " from ", best)
+		for r in ["bike", "skate"]:
+			pl.set_ride(r)
+			_view(best + Vector2(30, 0), 0.0, 0.0, -0.3, 6.0); await _wait(5)
+			Input.action_press("up")
+			for q in 10:
+				await _wait(5)
+				print(r, " v ", snapped(pl.ride_v, 0.1), " ", pl.tile_pos().snapped(Vector2(0.1, 0.1)), " locked ", pl.locked, " mode ", pl.ride_mode, " in ", Input.get_vector("left", "right", "up", "down"))
+			print(r, " speed ", pl.ride_v, " at ", pl.tile_pos())
+			Input.action_release("up")
+			pl.yaw = -pl.face; pl.pitch = -0.15; pl.dist = 4.0; pl.arm.spring_length = 4.0
+			await _wait(4); await _shot("ride-%s-1-side" % r)
+			pl.yaw = -pl.face + PI / 2 + PI * 0.8; pl.pitch = -0.3; pl.dist = 5.0; pl.arm.spring_length = 5.0
+			Input.action_press("up"); await _wait(8); await _shot("ride-%s-2-behind" % r)
+			Input.action_release("up"); await _wait(40)
+			pl.yaw = -pl.face + PI / 2 - 0.4; pl.pitch = -0.2; pl.dist = 4.0; pl.arm.spring_length = 4.0
+			await _wait(4); await _shot("ride-%s-3-front-still" % r)
+		get_tree().quit(); return
 	if "wild" in OS.get_cmdline_user_args():
 		Game.S.bait_tip = true; Game.S.sneak_lesson = true; main.hud.shop.close()
 		main.guards.process_mode = Node.PROCESS_MODE_DISABLED

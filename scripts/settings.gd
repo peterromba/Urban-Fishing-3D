@@ -13,7 +13,7 @@ const QUALITY := ["Low", "Medium", "High"]
 ## The actions you can rebind, in the order the Controls page lists them, with what they do.
 const REBIND := [["up", "Walk forward"], ["down", "Walk back"], ["left", "Walk left (twitch, pull left)"], ["right", "Walk right (twitch, pull right)"],
 	["run", "Run"], ["action", "Cast, strike, reel, lift, talk to Lou"], ["cancel", "Reel your line in, let a catch go"], ["keep", "Put a catch in the cooler"], ["bait", "Switch bait"],
-	["boat", "Launch or land your boat"], ["journal", "Journal, Gazette, Wall of Fame"], ["map", "Map"], ["camlock", "Camera lock"],
+	["boat", "Launch or land your boat"], ["ride", "Get on or off your bike or skateboard"], ["journal", "Journal, Gazette, Wall of Fame"], ["map", "Map"], ["camlock", "Camera lock"],
 	["help", "Controls"], ["fullscreen", "Full screen"]]
 
 var v := {

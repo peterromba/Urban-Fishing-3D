@@ -435,6 +435,21 @@ func _gear_fx(dt: float) -> void:
 func at_marina() -> bool: return Town.level == 0 and not player.in_boat() and player.tile_pos().distance_to(Boats.MARINA_DOOR) < 1.5
 
 ## K: launch or land the boat, or pay to have a far-off one brought over, or say why not.
+## R gets on your bike or skateboard, again for the other one if you have both, and again to get off.
+## You step off by yourself to fish, to take out a boat, and to go into Lou's or the storm drain.
+func _ride_keys(f: Fishing) -> void:
+	var tp := player.tile_pos()
+	var r := player.riding()
+	var cant: bool = player.in_boat() or lous.inside(tp) or Drain.inside(tp) or f.state != "idle"
+	if r != "" and (cant or Input.is_action_just_pressed("action")):
+		player.set_ride(""); return
+	if Input.is_action_just_pressed("ride") and not cant:
+		var own := Rides.owned()
+		if own.is_empty(): hud.say("Nothing to ride. Lou sells a skateboard and a bicycle.", 3.0); return
+		var i := own.find(r)
+		player.set_ride(own[i + 1] if i + 1 < own.size() else "")
+		Sound.play("ui_click", -6.0)
+
 func _toggle_boat() -> void:
 	if fishing.state != "idle" or hud.card_open(): return
 	var m := player.toggle_boat()
@@ -688,6 +703,7 @@ func _process(dt: float) -> void:
 		cast_after_join = false
 		if f.state == "idle" and f.near_water(): f.start_cast()
 	if cast_after_join and not player.angler.want_join: cast_after_join = false   # walked off instead
+	_ride_keys(f)
 	if Input.is_action_just_pressed("boat"): _toggle_boat()
 	if Input.is_action_just_pressed("action"):
 		if f.state == "idle":
