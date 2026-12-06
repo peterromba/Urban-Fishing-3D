@@ -403,6 +403,10 @@ func _gear_fx(dt: float) -> void:
 	var pp := player.tile_pos()
 	var in_drain := Drain.inside(pp)
 	player.set_gear(Game.S.gear.has("flashlight") and (in_drain or Game.darkness() > 0.3), in_drain and Game.S.gear.has("waders"))
+	# the lamp's pool on the water, a couple of metres in front of you
+	town.water_mat.set_shader_parameter("lamp", player.flashlight.light_energy / 3.0 if player.flashlight.visible else 0.0)
+	var fw := Vector2.from_angle(player.face) * 2.2
+	town.water_mat.set_shader_parameter("lamp_at", player.global_position + Vector3(fw.x, 0.0, fw.y))
 	# walking up to the grate without the gear: say what you need
 	if Drain.near_grate(pp) and not drain.open:
 		var now := Time.get_ticks_msec() / 1000.0

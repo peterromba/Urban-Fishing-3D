@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Game": the fishing data from the 2D game, the clock, what you've caught, and the controls.
 ## Trimmed down from the 2D game's game.gd: money, the cooler, Lou's and the marina's gear, boats, the story and saving.
 
-const MINUTES_PER_SECOND := 4.0       # one game hour every 15 seconds, as in the 2D game
+const MINUTES_PER_SECOND := 2.0       # one game hour every 30 seconds (the 2D game's 15 felt too quick here)
 const TS := 2.0                       # one 2D tile is 2 m across in 3D
 
 var spots := {}        # region id -> { name, access, fish: [...] }, Port Mullet's 17 spots

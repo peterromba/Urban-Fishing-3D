@@ -89,6 +89,7 @@ func _build_model() -> void:
 func set_gear(lamp_on: bool, waders: bool) -> void:
 	flashlight.light_energy = move_toward(flashlight.light_energy, 3.0 if lamp_on else 0.0, 0.25)
 	flashlight.visible = flashlight.light_energy > 0.01
+	angler.pool.light_energy = flashlight.light_energy * 0.35; angler.pool.visible = flashlight.visible
 	if waders != angler.bib.visible: angler.set_waders(waders)
 
 ## Where you are in 2D tile units, like the 2D player's position.

@@ -40,6 +40,7 @@ var crank: Node3D
 var knob: Node3D
 var bail: Node3D
 var flashlight: SpotLight3D
+var pool: SpotLight3D      # the flashlight's wide spill on the ground and water right in front of you
 # waders: the legs and boots change colour and a bib with braces goes on
 var leg_mats: Array[StandardMaterial3D] = []
 var shoe_mats: Array[StandardMaterial3D] = []
@@ -210,10 +211,14 @@ func _ready() -> void:
 	_mesh(head, _loft([[0.152, 0.074, 0.001, 0.06, 0.0, 0.049], [0.134, 0.062, 0.001, 0.058, 0.0, 0.05], [0.126, 0.046, 0.001, 0.052, 0.0, 0.052]], 22, 2.15), red, Vector3.ZERO)
 	_mesh(head, _loft([[0.0, 0.08, 0.01, 0.012, 0.0, 0.0], [-0.05, 0.076, 0.012, 0.009, 0.0, 0.003], [-0.085, 0.056, 0.012, 0.006, 0.0, 0.006], [-0.1, 0.028, 0.01, 0.004, 0.0, 0.008]], 14, 2.2), _mat("#c8472f", 0.8), Vector3(0, 0.176, -0.085), Vector3(PI / 2 + 0.12, 0, 0))   # the bill
 	_mesh(head, _sph(0.01), red, Vector3(0, 0.262, 0.0))
-	flashlight = SpotLight3D.new(); flashlight.position = Vector3(0.0, 0.215, -0.13); flashlight.rotation.x = -0.3
+	flashlight = SpotLight3D.new(); flashlight.position = Vector3(0.0, 0.215, -0.13); flashlight.rotation.x = -0.42
 	flashlight.spot_range = 18.0; flashlight.spot_angle = 28.0; flashlight.spot_attenuation = 0.8
 	flashlight.light_color = Color(1.0, 0.95, 0.82); flashlight.light_energy = 0.0; flashlight.shadow_enabled = true
 	head.add_child(flashlight)
+	pool = SpotLight3D.new(); pool.position = Vector3(0.0, 1.75, -0.15); pool.rotation.x = -0.82
+	pool.spot_range = 9.0; pool.spot_angle = 38.0; pool.spot_attenuation = 0.7; pool.spot_angle_attenuation = 1.6
+	pool.light_color = flashlight.light_color; pool.light_energy = 0.0; pool.shadow_enabled = false
+	add_child(pool)
 	_mesh(head, _cyl(0.008, 0.01, 0.03), dark, Vector3(0.0, 0.2, -0.108), Vector3(PI / 2, 0, 0))               # the lamp on the cap
 	# the arms: a short sleeve over the shoulder, the upper arm, a forearm narrowing to the wrist, and a hand
 	for sx in [-1, 1]:

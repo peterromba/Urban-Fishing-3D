@@ -96,6 +96,20 @@ func _run() -> void:
 		_view(cs + Vector2(0.0, 0.2), -PI / 2, 1.5, -0.1, 3.2); await _wait(20); main.hud.shop.close(); await _wait(5); await _shot("counter-2-side")
 		_view(cs + Vector2(0.0, 1.5), -PI / 2, 0.4, -0.05, 2.0); await _wait(20); await _shot("counter-3-feet")
 		get_tree().quit(); return
+	if "lamp" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; main.hud.shop.close(); main.guards.process_mode = Node.PROCESS_MODE_DISABLED
+		if "nolamp" not in OS.get_cmdline_user_args(): Game.S.gear["flashlight"] = true
+		Game.S.min = 22 * 60.0
+		var p := Vector2(37.6, 51.2)
+		var fc := 0.0
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			if Town.is_water_t(Town.t_at(floori(p.x + d.x * 1.5), floori(p.y + d.y * 1.5))): fc = d.angle()
+		print("tiles E ", Town.t_at(39, 51), " W ", Town.t_at(36, 51), " N ", Town.t_at(37, 49), " S ", Town.t_at(37, 53))
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			if Town.is_water_t(Town.t_at(floori(p.x + d.x * 1.6), floori(p.y + d.y * 1.6))): fc = d.angle()
+		_view(p, fc, 0.0, -0.45, 6.0); await _wait(60); await _shot("lamp-1")
+		_view(p, fc, 0.5, -0.3, 4.0); await _wait(20); await _shot("lamp-2")
+		get_tree().quit(); return
 	if "wild" in OS.get_cmdline_user_args():
 		Game.S.bait_tip = true; Game.S.sneak_lesson = true; main.hud.shop.close()
 		main.guards.process_mode = Node.PROCESS_MODE_DISABLED
