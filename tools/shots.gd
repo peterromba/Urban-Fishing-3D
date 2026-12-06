@@ -40,6 +40,11 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "floor" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; main.hud.shop.close()
+		_view(Vector2(48.0, 29.6), 0.0, 0.35, -0.35, 4.5); await _wait(40); await _shot("floor-1")
+		_view(Vector2(48.0, 30.2), -0.3, 0.6, -0.4, 4.5); await _wait(20); await _shot("floor-2")
+		get_tree().quit(); return
 	if "fold" in OS.get_cmdline_user_args():
 		await _fold_test(); get_tree().quit(); return
 	if "bus" in OS.get_cmdline_user_args():

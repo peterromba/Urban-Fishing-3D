@@ -167,8 +167,15 @@ func _inside() -> void:
 				xx += w + 0.05; n += 1
 		town._box(st, AABB(Vector3(sx - 0.05, 0, z0), Vector3(0.05, 2.6, 0.5)), wood)
 		town._box(st, AABB(Vector3(sx + 3.2, 0, z0), Vector3(0.05, 2.6, 0.5)), wood)
-	# two aisles of tackle: low shelves, colourful packs on both sides
-	for ax in [x0 + 1.2, x1 - 2.6]:
+	# a wall unit of tackle against the south wall, east of the door, out of the way of the bait tank
+	var wu := AABB(Vector3(x1 - 4.7, 0, z1 - 0.75), Vector3(3.4, 1.5, 0.75))
+	town._box(st, wu, Color("#cfd4d6")); _solid(wu)
+	for k in 3:
+		for j in 6:
+			var c := Color(cols[(j + k * 2 + 1) % cols.size()])
+			town._box(st, AABB(Vector3(wu.position.x + 0.1 + j * 0.55, 0.25 + k * 0.42, wu.position.z - 0.12), Vector3(0.42, 0.3, 0.12)), c)
+	# an aisle of tackle on the west side: low shelves, colourful packs on both sides
+	for ax in [x0 + 1.2]:
 		var a := AABB(Vector3(ax, 0, z1 - 4.4), Vector3(1.4, 1.5, 3.4))
 		town._box(st, a, Color("#cfd4d6")); _solid(a)
 		for side in [-1, 1]:
