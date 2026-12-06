@@ -9,14 +9,34 @@ const COACH := { "0-1": [25, 6], "1-0": [25, 6] }
 const COACH_SPECIES := 8
 ## Where the coach stops, by town: [name, where, what's near]. The first is where it lets you off.
 const STOPS := [
-	[["Coach stop at Lou's", Vector2(53.5, 33.5), "US-1, outside Lou's Bait & Tackle."]],
-	[["Ironwater Station", Vector2(25.5, 172.5), "Front St. The brewery's up the road."], ["Coach stop, River St", Vector2(40.5, 86.5), "Outside Calder River Outfitters, by Founders Park."]],
+	[["Lou's Bait & Tackle", Vector2(53.5, 33.5), "Sell, buy bait, talk to Lou. The coach to Ironwater stops here too."], ["Maple Park, by your house", Vector2(12.5, 11.5), "Home, the workbench and Maple Park Pond."],
+		["Back Canal bridge", Vector2(44.5, 81.5), "Back Canal, Heron Lakes, Sunsplash Jungle, the airport."], ["Downtown, Flamingo Ave", Vector2(44.5, 119.5), "Bayfront Park, Marlowe Tower, FINTASTIC!"],
+		["Mullet Bay Marina", Vector2(92.5, 154.5), "Boats, squid, the Slam, the pier and the bay."]],
+	[["Ironwater Station", Vector2(25.5, 172.5), "The coach to Port Mullet, the brewery, Front St."], ["Calder River Outfitters", Vector2(40.5, 86.5), "Sell your catch to Dot, Founders Park Pond."],
+		["The Dam, River St", Vector2(40.5, 42.5), "The spillway, the tailwater pier and Walt, the mill and the reservoir."], ["Riverhawks Field, Bank St", Vector2(71.5, 76.5), "The ballpark and its splash pool."],
+		["Downtown, Bank St", Vector2(71.5, 119.5), "City Hall, the viaduct, the motel's just across the river."]],
 ]
 const OUTFITTER := Vector2(33.5, 88.4)    # Calder River Outfitters' door
 const MOTEL := Vector2(32.5, 115.4)       # the Riverview Motor Inn's door
 const WALT := Vector2(46.9, 45.55)        # Walt, on his bucket at the end of the tailwater pier
 
+const OLDTIMER := Vector2(37.4, 49.4)    # the old-timer, on the bank of Mullet Canal by the bridge
+const ROSA := Vector2(34.4, 165.6)       # Rosa Delgado, at the end of the Municipal Pier
+
 static func stops() -> Array: return STOPS[Town.level]
+
+## The regulars who fish the same spot every day and give you tips: where, which way the water is, and how they look.
+static func regulars() -> Array:
+	if Town.level == 1:
+		return [{ "at": WALT, "d": Vector2(1, 0), "bucket": "#e8e2d0", "look": { "shirt": Color("#7a3b3b"), "pants": Color("#4a4f57"), "hair": Color("#d8d4cc"), "hat": Color("#3d5a73"), "girth": 1.15, "skin": Color("#c98d6a") } }]
+	return [{ "at": OLDTIMER, "d": Vector2(0, 1), "bucket": "#2c5f8a", "look": { "shirt": Color("#2c5f8a"), "pants": Color("#6b5a45"), "hair": Color("#e8e6e0"), "hat": Color("#c9b98f"), "girth": 1.25, "skin": Color("#d9a27c"), "shoes": Color("#5a4632") } },
+		{ "at": ROSA, "d": Vector2(0.3, 1).normalized(), "bucket": "#e9e4d8", "look": { "shirt": Color("#e2583e"), "pants": Color("#fbf3e2"), "hair": Color("#3a2a22"), "long_hair": true, "hat": Color("#fbf3e2"), "girth": 1.05, "skin": Color("#b97f5a"), "shorts": true } }]
+
+## Close to someone and turned toward them, so F still casts when you fish beside them.
+static func _facing(p: Vector2, face: float, who: Vector2) -> bool:
+	return p.distance_to(who) < 1.6 and Vector2.from_angle(face).dot((who - p).normalized()) > 0.6
+static func at_oldtimer(p: Vector2, face: float) -> bool: return Town.level == 0 and _facing(p, face, OLDTIMER)
+static func at_rosa(p: Vector2, face: float) -> bool: return Town.level == 0 and _facing(p, face, ROSA)
 
 ## The coach stop you're standing at, or -1.
 static func stop_near(p: Vector2) -> int:
@@ -29,7 +49,7 @@ static func at_outfitter(p: Vector2) -> bool: return Town.level == 1 and p.dista
 static func at_motel(p: Vector2) -> bool: return Town.level == 1 and p.distance_to(MOTEL) < 1.3
 ## Close to Walt and turned toward him, so F still casts when you fish the pier beside him.
 static func at_walt(p: Vector2, face: float) -> bool:
-	return Town.level == 1 and p.distance_to(WALT) < 1.6 and Vector2.from_angle(face).dot((WALT - p).normalized()) > 0.6
+	return Town.level == 1 and _facing(p, face, WALT)
 
 ## Kinds of fish (not junk) caught in town lv's water.
 static func species_in(lv: int) -> int:

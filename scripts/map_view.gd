@@ -160,6 +160,12 @@ func _draw() -> void:
 		draw_rect(Rect2(c - Vector2(isz, isz), Vector2(isz, isz) * 2), SHOP_RED)
 		draw_rect(Rect2(c - Vector2(isz, isz), Vector2(isz, isz) * 2), Color.WHITE, false, 2.0)
 		_text(pl[0], c + Vector2(isz + 4, 5), 13, SHOP_RED.darkened(0.25), false)
+	# the bus stops
+	for bs in Places.stops():
+		var c: Vector2 = o + (bs[1] as Vector2) * kk
+		draw_rect(Rect2(c - Vector2(isz, isz) * 0.8, Vector2(isz, isz) * 1.6), Color("#2b7ea6"))
+		draw_rect(Rect2(c - Vector2(isz, isz) * 0.8, Vector2(isz, isz) * 1.6), Color.WHITE, false, 2.0)
+		_text("Bus", c + Vector2(isz + 3, 5), 12, Color("#2b7ea6").darkened(0.3), false)
 	for b in Town.buildings:
 		if b.get("home", false) and Town.level == 0:
 			var c: Vector2 = o + Vector2(b.x + b.w / 2.0, b.y + b.h / 2.0) * kk

@@ -307,8 +307,10 @@ func _idle_prompt() -> String:
 		if Places.at_outfitter(p): return "[F] Calder River Outfitters: sell your catch, buy gear"
 		if Places.at_motel(p): return "[F] Riverview Motor Inn: rest"
 		if Places.at_walt(p, pl.face): return "[F] Talk to Walt"
+		if Places.at_oldtimer(p, pl.face): return "[F] Talk to the old-timer"
+		if Places.at_rosa(p, pl.face): return "[F] Talk to Rosa"
 		var st := Places.stop_near(p)
-		if st >= 0: return "[F] %s: the coach" % Places.stops()[st][0] + ("" if Town.level == 0 else " and the bus")
+		if st >= 0: return "[F] Bus stop, %s: the bus and the coach to %s" % [Places.stops()[st][0], Town.NAMES[1 - Town.level]]
 	var k := ""
 	if pl.in_boat():
 		if pl.beach_spot() != null: k = "    [K] Get out"

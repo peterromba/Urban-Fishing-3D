@@ -127,8 +127,8 @@ func _open_coach(i: int) -> void:
 	var tt := to
 	rows.append([("Coach home to " if to == 0 else "Coach to ") + Town.NAMES[to], Places.coach_desc(to, int(c[1])) if why == "" else why,
 		"Ride (%s)" % Game.money(int(c[0])), func(): _take_coach(tt), why == "" and Game.S.cash >= int(c[0])])
-	hud.shop.show_list(("Calder Line bus · " if lv == 1 else "Interstate coach · ") + st[i][0], "Hop on, hon." if lv == 1 else "Tickets, please. Rods in the rack.",
-		"Two dollars to anywhere on the line, about 25 minutes, and the driver wants to hear all about your fish." if lv == 1 else "The coach north leaves from the bench outside Lou's. It's a long ride, so bring a sandwich.",
+	hud.shop.show_list(("Calder Line bus · " if lv == 1 else "Route 1 bus · ") + st[i][0], "Hop on, hon." if lv == 1 else "Exact change, pal.",
+		"Two dollars to anywhere on the line, about 25 minutes, and the driver wants to hear all about your fish." if lv == 1 else "Two dollars to anywhere on the line. The ride takes about 25 minutes, and the driver doesn't want to hear about your fish.",
 		rows, "Walk instead")
 
 func _ride_bus(i: int) -> void:
@@ -206,6 +206,27 @@ func _talk_walt() -> void:
 	Game.S.walt = i + 1
 	hud.shop.show_page([["h3", "Walt · on the tailwater pier since 1971"], ["h2", "\"Pull up a bucket.\""], ["quote", Places.WALT_TIPS[i % Places.WALT_TIPS.size()]],
 		["sub", "Walt has more where that came from. Come back and ask him again."]], "Thanks, Walt")
+
+## The old-timer by the Mullet Canal bridge: a new tip each visit, more as your rep grows (the 2D game's tips.json).
+func _talk_oldtimer() -> void:
+	var avail := Game.tips.filter(func(tp): return int(Game.S.rep) >= int(tp.rep))
+	var heard := int(Game.S.get("tips_heard", 0))
+	var fresh: bool = avail.size() > heard
+	var tip: Dictionary = avail[heard] if fresh else avail.pick_random()
+	if fresh: Game.S.tips_heard = heard + 1
+	var nxt = null
+	for tp in Game.tips:
+		if int(tp.rep) > int(Game.S.rep) and (nxt == null or int(tp.rep) < int(nxt.rep)): nxt = tp
+	_save()
+	hud.shop.show_page([["h3", "The old-timer by the canal bridge"], ["h2", "\"C'mere. I'll tell you something.\"" if fresh else "\"Like I said…\""], ["quote", tip.t],
+		["sub", ("He'll tell you more once you're better known around here (%d rep). Tell your fish stories at Lou's to build a name." % int(nxt.rep)) if nxt != null else "He's told you everything he knows. Probably."]], "Thanks, old-timer")
+
+## Rosa Delgado at the end of the Municipal Pier: a tip about the bay each visit (the 2D game's tips2.json).
+func _talk_rosa() -> void:
+	var n := int(Game.S.get("rosa", 0))
+	Game.S.rosa = n + 1; _save()
+	hud.shop.show_page([["h3", "Rosa Delgado · end of the Municipal Pier"], ["h2", "\"Sit. You're scaring the snapper.\"" if n == 0 else "\"You again. Good.\""], ["quote", Game.tips2[n % Game.tips2.size()]],
+		["sub", "Rosa has fished this pier every day since 1979. She has something new each time you ask."]], "Thanks, Rosa")
 
 ## The title screen: the clock stops, you and the HUD wait, and a camera drifts round Maple Park Pond.
 func _show_title() -> void:
@@ -652,6 +673,8 @@ func _process(dt: float) -> void:
 			elif not player.in_boat() and Places.at_outfitter(player.tile_pos()): hud.shop.open_dot()
 			elif not player.in_boat() and Places.at_motel(player.tile_pos()): _open_motel()
 			elif not player.in_boat() and Places.at_walt(player.tile_pos(), player.face): _talk_walt()
+			elif not player.in_boat() and Places.at_oldtimer(player.tile_pos(), player.face): _talk_oldtimer()
+			elif not player.in_boat() and Places.at_rosa(player.tile_pos(), player.face): _talk_rosa()
 			elif not player.in_boat() and Places.stop_near(player.tile_pos()) >= 0: _open_coach(Places.stop_near(player.tile_pos()))
 			elif f.manhole_near() >= 0: f.start_manhole(f.manhole_near())
 			elif f.near_water(): f.start_cast()

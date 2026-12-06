@@ -78,13 +78,13 @@ func setup() -> void:
 		add_child(w); walkers.append(w)
 		_place(w, false)
 	_place_anglers(rng)
-	if Town.level == 1:
-		# Walt, on his bucket at the end of the tailwater pier, every day
-		var walt := _make_angler(rng, Places.WALT, Vector2(1, 0))
-		walt.walt = true
+	# the regulars who give you tips, out every day: Walt in Ironwater, the old-timer and Rosa in Port Mullet
+	for r in Places.regulars():
+		var a := _make_angler(rng, r.at, r.d, r.look)
+		a.walt = true
 		var bucket := CylinderMesh.new(); bucket.top_radius = 0.17; bucket.bottom_radius = 0.14; bucket.height = 0.42
-		Figure._m(walt.root, bucket, Figure.mat(Color("#e8e2d0"), 0.7), Vector3(0.45, 0.21, 0.25))
-		anglers.append(walt)
+		Figure._m(a.root, bucket, Figure.mat(Color(r.bucket), 0.7), Vector3(0.45, 0.21, 0.25))
+		anglers.append(a)
 
 ## Put someone on a random bit of sidewalk or path: well away from you, unless anywhere is fine.
 func _place(w: Walker, hidden := true) -> void:
@@ -159,13 +159,14 @@ func _place_anglers(rng: RandomNumberGenerator) -> void:
 		per[c[2]] = int(per.get(c[2], 0)) + 1; taken.append(at)
 		anglers.append(_make_angler(rng, at, Vector2(c[1])))
 
-func _make_angler(rng: RandomNumberGenerator, at: Vector2, d: Vector2) -> Dictionary:
+func _make_angler(rng: RandomNumberGenerator, at: Vector2, d: Vector2, who := {}) -> Dictionary:
 	var root := Node3D.new(); add_child(root)
-	var o := look(rng)
-	if not o.has("hat") and rng.randf() < 0.6: o.hat = Color(SHIRTS[rng.randi() % SHIRTS.size()])
+	var o := look(rng) if who.is_empty() else who
+	if who.is_empty() and not o.has("hat") and rng.randf() < 0.6: o.hat = Color(SHIRTS[rng.randi() % SHIRTS.size()])
 	var body := Figure.person(o); root.add_child(body)
 	body.scale = Vector3.ONE * rng.randf_range(0.93, 1.05)
-	root.position = Town3D.w3(at.x, at.y, Town3D.top_h(floori(at.x), floori(at.y)))
+	var cx := floori(at.x); var cy := floori(at.y)
+	root.position = Town3D.w3(at.x, at.y, 0.05 if Town3D.is_deck(cx, cy) else Town3D.top_h(cx, cy))   # a pier or bridge deck, not the water's bottom
 	root.rotation.y = atan2(-d.x, -d.y)       # the figure faces -Z; turn it to face the water
 	# both hands out in front on the rod
 	var arms: Array = body.get_meta("arms"); var elbows: Array = body.get_meta("elbows")

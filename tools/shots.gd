@@ -40,6 +40,8 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "bus" in OS.get_cmdline_user_args():
+		await _bus_test(); get_tree().quit(); return
 	if "iw" in OS.get_cmdline_user_args():
 		await _iw_test(); get_tree().quit(); return
 	if "folk" in OS.get_cmdline_user_args():
@@ -866,3 +868,22 @@ func _iw_test() -> void:
 	main.hud.shop.close(); main._talk_walt(); await _shot("iw-13-walt")
 	main.hud.shop.close(); S.coach_in = true; S.iw_seen = false; main._welcome(); await _shot("iw-14-arrival")
 	main.hud.shop.close(); main.hud.map.open(); await _wait(10); await _shot("iw-15-map")
+
+## The Route 1 bus: a stop, the bus card and the map with the stops on it.
+func _bus_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	main.hud.shop.close()
+	var bp: Vector2 = Places.stops()[2][1]
+	_view(bp + Vector2(-1.5, 0.5), 0.0, 0.5, -0.2, 5.0); await _wait(40); await _shot("bus-1-stop")
+	main.player.set_tile_pos(bp); await _wait(5)
+	main._open_coach(2); await _shot("bus-2-card")
+	main.hud.shop.close(); main.hud.map.open(); main.hud.map.zoom = 1.0; await _wait(10); await _shot("bus-3-map")
+	main.hud.map.close()
+	# the old-timer and Rosa
+	_view(Places.OLDTIMER + Vector2(-1.2, -1.0), 0.6, 0.6, -0.2, 3.5); await _wait(40); await _shot("bus-4-oldtimer")
+	main.player.set_tile_pos(Places.OLDTIMER + Vector2(-1.0, 0)); main.player.face = 0.0; await _wait(3)
+	main._talk_oldtimer(); await _shot("bus-5-oldtimer-tip")
+	main.hud.shop.close()
+	_view(Places.ROSA + Vector2(-1.3, -0.4), 0.3, 0.6, -0.2, 3.5); await _wait(40); await _shot("bus-6-rosa")
+	main._talk_rosa(); await _shot("bus-7-rosa-tip")

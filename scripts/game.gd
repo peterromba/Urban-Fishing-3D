@@ -13,6 +13,8 @@ var fish_models := {}  # fish name -> "fish/bass" etc. under res://models/
 signal new_day
 signal news(text: String, mast: String)   # a Gazette headline, for the pop-up
 var orders: Array = []  # Lou's daily orders (the 2D game's orders.json)
+var tips: Array = []    # the old-timer's tips, each with the rep it takes to hear it
+var tips2: Array = []   # Rosa's
 var gear: Array = []   # what Lou sells: rods, baits and the bigger cooler (from the 2D game's gear.json)
 
 ## The game state. The same keys the 2D game uses where they matter for fishing.
@@ -49,6 +51,8 @@ func _ready() -> void:
 	rods = _load_json("res://data/rod.json")
 	fish_models = _load_json("res://data/fish_models.json")
 	gear = _load_json("res://data/gear.json")
+	tips = _load_json("res://data/tips.json")
+	tips2 = _load_json("res://data/tips2.json")
 	orders = _load_json("res://data/orders.json")
 	_setup_inputs()
 	if not testing: load_game()

@@ -10,6 +10,15 @@ func _ready() -> void:
 	var main = load("res://scenes/main.tscn").instantiate(); add_child(main)
 	for i in 20: await get_tree().process_frame
 	print("step %d: level %d Town %s at %s cash %d msg '%s' page %s parked %s" % [S.cc_step, S.level, Town.NAMES[Town.level], main.player.tile_pos(), S.cash, main.hud.msg.text, main.hud.shop.visible, S.parked])
+	for i in Places.stops().size():
+		var bp: Vector2 = Places.stops()[i][1]
+		var t := Town.t_at(floori(bp.x), floori(bp.y))
+		main.player.force_land(bp); await get_tree().process_frame
+		print("  stop %d %s tile %d walkable %s prompt '%s' at %s" % [i, Places.stops()[i][0], t, not (t in Town.BLOCK), main.hud._idle_prompt(), main.player.tile_pos()])
+	if Places.stops().size() > 2:
+		var c0 := int(S.cash)
+		main._ride_bus(2); await get_tree().process_frame
+		print("  rode to stop 2: at %s, paid %d" % [main.player.tile_pos(), c0 - int(S.cash)])
 	match int(S.cc_step):
 		0:
 			print("species in PM: ", Places.species_in(0), " locked: '", Places.coach_locked(1), "' stop near: ", Places.stop_near(Places.STOPS[0][0][1]))
