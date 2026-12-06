@@ -39,6 +39,8 @@ var catch_c := {}      # the fish on the catch card, waiting to go in the cooler
 ## Where you start: on the lawn in front of home, looking at Maple Park Pond.
 const START := Vector2(10.0, 11.2)
 
+var cast_after_join := false   # F pressed with the rod in two pieces: cast once it's together
+
 func _ready() -> void:
 	_sky()
 	town = Town3D.new(); add_child(town); town.build()
@@ -662,6 +664,10 @@ func _process(dt: float) -> void:
 		f.update(dt)
 		return
 	_boat_hint()
+	if cast_after_join and player.angler.fold <= 0.0:
+		cast_after_join = false
+		if f.state == "idle" and f.near_water(): f.start_cast()
+	if cast_after_join and not player.angler.want_join: cast_after_join = false   # walked off instead
 	if Input.is_action_just_pressed("boat"): _toggle_boat()
 	if Input.is_action_just_pressed("action"):
 		if f.state == "idle":
@@ -677,7 +683,10 @@ func _process(dt: float) -> void:
 			elif not player.in_boat() and Places.at_rosa(player.tile_pos(), player.face): _talk_rosa()
 			elif not player.in_boat() and Places.stop_near(player.tile_pos()) >= 0: _open_coach(Places.stop_near(player.tile_pos()))
 			elif f.manhole_near() >= 0: f.start_manhole(f.manhole_near())
-			elif f.near_water(): f.start_cast()
+			elif f.near_water():
+				# put the rod back together first, if it's in two pieces
+				if player.angler.fold > 0.0: player.angler.want_join = true; cast_after_join = true
+				else: f.start_cast()
 			else: hud.say("Walk up to the water's edge to cast.")
 		else: f.action_down()
 	if Input.is_action_just_released("action"): f.action_up()

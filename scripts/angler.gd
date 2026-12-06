@@ -67,6 +67,12 @@ var hook_t := 0.0
 var breath := 0.0
 var left_ik := 0.0        # how much the left hand is following its IK target
 var _last_state := "idle"
+# the rod comes apart in two: broken down while you walk about, put back together to fish
+var fold := 0.0           # 0 put together, 1 in two pieces carried side by side
+var want_join := false    # set to put it together (you pressed cast); you walk off, it comes apart again
+var walk_for := 0.0       # how long you've been on the move, with the rod idle
+const FERRULE := -0.75    # where the top half plugs in, along the bottom half
+const BESIDE := 0.48      # the top half carried alongside: its end back by the butt
 const ROD_BLANK := "#1d3b53"
 const ROD_GRIP := "#b8875a"
 const ROD_SPOOL := "#c9a227"
@@ -269,6 +275,21 @@ func _build_rod() -> void:
 		parent = seg; z = -lens[i]
 	tip = Node3D.new(); tip.position = Vector3(0, 0, -lens[2]); parent.add_child(tip)
 
+## Where the top half is: plugged into the ferrule (fold 0), or alongside the bottom half with its
+## end by the butt (fold 1). In between it slides along beside the bottom half, then lines up and pushes in.
+func _set_fold() -> void:
+	var seg := rod_segs[1]
+	var f := fold
+	var p := Vector3(0, 0, FERRULE)
+	if f > 0.3:
+		var u := _ease((f - 0.3) / 0.7)
+		p = Vector3(0.034, -0.004, lerpf(FERRULE - 0.06, BESIDE, u))
+	elif f > 0.0:
+		var v := f / 0.3
+		p = Vector3(0.034 * _ease(v), -0.004 * v, FERRULE - 0.06 * sin(v * PI * 0.5))
+	seg.position = p
+	if f > 0.0: seg.rotation.x = 0.0
+
 ## The rod in your hands looks like what it is: a shop rod is navy with cork grips; one you built shows its
 ## blank (honey fiberglass or black graphite), its grip (duct tape, cork or pool noodle) and its reel.
 func _rod_look() -> void:
@@ -354,6 +375,15 @@ func animate(dt: float) -> void:
 	var moving := speed > 0.1 and not seated
 	if moving: walk_t += dt * speed * (2.0 if not running else 1.75)
 	else: walk_t = lerpf(walk_t, roundf(walk_t / PI) * PI, minf(1.0, dt * 8.0))
+	# the rod: together for fishing; take it apart after a little walking about
+	var busy := state != "idle" or cast_t >= 0.0
+	walk_for = walk_for + dt if moving and not busy else 0.0
+	if walk_for > 1.2: want_join = false
+	var join := busy or want_join
+	var was_fold := fold
+	fold = move_toward(fold, 0.0 if join else 1.0 if walk_for > 1.2 else fold, dt / 0.75)
+	_set_fold()
+	var folding := fold > 0.0 and fold < 1.0 and was_fold != fold
 	var p := walk_t
 	var swing := sin(p) * minf(amt, 1.0) * (0.55 if not running else 0.8)
 	var fishing := state != "idle" or cast_t >= 0
@@ -469,6 +499,7 @@ func animate(dt: float) -> void:
 	rod_root.rotation.y = lerpf(rod_root.rotation.y, rod_yaw, k)
 	var bend := clampf(rod_bend, 0.0, 1.3)
 	for i in rod_segs.size():
+		if i == 1 and fold > 0.0: continue
 		if i > 0: rod_segs[i].rotation.x = lerpf(rod_segs[i].rotation.x, -bend * (0.25 + 0.15 * i), minf(1.0, k * 1.5))
 	# the reel: the handle goes round when you reel, the bail flips open for the cast
 	crank_a += crank_v * dt
@@ -480,6 +511,10 @@ func animate(dt: float) -> void:
 		want_ik = 1.0
 		ik_target = paddle.global_transform * Vector3(-0.32, 0, 0)
 		_arm_ik(1, paddle.global_transform * Vector3(0.32, 0, 0), Vector3(1, -0.6, 0.6), 1.0)
+	elif folding:
+		# the left hand on the top half, sliding it out of or into the ferrule
+		want_ik = 1.0
+		ik_target = rod_segs[1].global_position + rod_segs[1].global_basis * Vector3(0, 0, -0.25)
 	elif state == "power" or (cast_t >= 0.0 and cast_t < 0.45):
 		ik_target = butt.global_position
 	else:

@@ -329,6 +329,10 @@ func cast_once(wait_max := 45.0) -> String:
 			if F.visible_shadow(sh) and sh.fish.n == want_fish and sh.pos.distance_to(pt()) <= F.reach() and sh.pos.distance_to(pt()) >= Fishing.MINR:
 				M.player.face = (sh.pos - pt()).angle(); ev("aimed_at_legend"); break
 	await tap("action")
+	# the rod may be in two pieces from walking: it goes together first, then the cast starts
+	for i in int(FPS * 1.5):
+		if F.state != "idle" or M.hud.shop.visible: break
+		await fr()
 	if F.state != "power": L("F didn't start a cast (state %s)" % F.state); return "!nocast"
 	var t := 0.0
 	while t < 6.0:

@@ -40,6 +40,8 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "fold" in OS.get_cmdline_user_args():
+		await _fold_test(); get_tree().quit(); return
 	if "bus" in OS.get_cmdline_user_args():
 		await _bus_test(); get_tree().quit(); return
 	if "iw" in OS.get_cmdline_user_args():
@@ -887,3 +889,25 @@ func _bus_test() -> void:
 	main.hud.shop.close()
 	_view(Places.ROSA + Vector2(-1.3, -0.4), 0.3, 0.6, -0.2, 3.5); await _wait(40); await _shot("bus-6-rosa")
 	main._talk_rosa(); await _shot("bus-7-rosa-tip")
+
+## The rod in two pieces while you walk, and going back together when you cast.
+func _fold_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	main.hud.shop.close()
+	var pl: Player = main.player
+	var a: Angler = pl.angler
+	print("fold at start ", a.fold)
+	# walk along the path by the pond for a couple of seconds
+	_view(Vector2(10.0, 11.2), 0.0, 1.9, -0.15, 3.2)
+	Input.action_press("right"); await _wait(70); Input.action_release("right"); await _wait(25)
+	print("fold after walking ", a.fold)
+	pl.yaw = -pl.face + PI / 2 + PI + 1.9; await _wait(5); await _shot("fold-1-carried")
+	pl.yaw = -pl.face + PI / 2 + PI + 0.5; await _wait(5); await _shot("fold-2-carried-back")
+	# cast: it goes back together first
+	a.want_join = true
+	for i in 6:
+		await _wait(4)
+		pl.yaw = -pl.face + PI / 2 + PI + 1.9
+		if i in [1, 3]: await _shot("fold-3-joining-%d" % i)
+	await _wait(20); print("fold after joining ", a.fold); await _shot("fold-4-together")
