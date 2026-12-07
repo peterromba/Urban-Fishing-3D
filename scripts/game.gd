@@ -18,7 +18,7 @@ var gear: Array = []   # what Lou sells: rods, baits and the bigger cooler (from
 ## The game state. The same keys the 2D game uses where they matter for fishing.
 var S := fresh()
 ## The test scenes (tools/shots.tscn) start fresh and save to their own file, so they never touch yours.
-var testing := "res://tools/shots.tscn" in OS.get_cmdline_args()
+var testing := Array(OS.get_cmdline_args()).any(func(a): return String(a).begins_with("res://tools/"))
 var save_t := 0.0
 ## The weather right now (weather.gd): { k: sunny / cloudy / rain / storm, rain 0..1, cloud 0..1, storm }.
 var wx := { "k": "sunny", "rain": 0.0, "cloud": 0.1, "storm": false }
