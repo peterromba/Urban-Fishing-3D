@@ -6,6 +6,8 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
 
 uniform float night = 0.0;
 uniform float rain = 0.0;   // raindrop rings on the surface
+uniform float lamp = 0.0;   // your flashlight, 0..1: a pool of light on the water in front of you
+uniform vec3 lamp_at = vec3(0.0);
 varying vec3 wpos;
 varying vec4 vcol;
 
@@ -59,9 +61,14 @@ void fragment() {
 	NORMAL = (VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = mix(col, vec3(0.6, 0.78, 0.88), fres * 0.18) * (1.0 - night * 0.55);
+	// the flashlight's pool: you see the green of the water and the ripples where it lands
+	float lk = lamp * (1.0 - smoothstep(0.5, 2.8, distance(wpos.xz, lamp_at.xz)));
+	ALBEDO = mix(ALBEDO, shallow * 0.8, lk * 0.6);
+	EMISSION = vec3(1.0, 0.95, 0.82) * lk * (0.015 + 0.08 * h0 * h0);
 	ROUGHNESS = 0.3;
 	METALLIC = 0.0;
 	SPECULAR = 0.15;
 	// see a little into the shallows, hardly at all into deep water
-	ALPHA = mix(0.38, 0.8, smoothstep(0.0, 0.8, d)) + fres * 0.08;
+	ALPHA = mix(0.38, 0.8, smoothstep(0.0, 0.8, d)) + fres * 0.08
+	ALPHA = min(1.0, ALPHA + lk * 0.4);
 }

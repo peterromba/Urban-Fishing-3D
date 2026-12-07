@@ -153,9 +153,9 @@ func show_catch(c: Dictionary) -> void:
 	if String(c.note) != "": lines.append(String(c.note))
 	if Game.S.gear.has("camera") and not c.junk: lines.append("Snap! You got a photo for the regulars at Lou's.")
 	lines.append("\nCaught at %s" % Game.spots.get(int(c.spot), { "name": "?" }).name)
-	if c.release: lines.append("[F] Let it go")
-	elif Game.cooler_full(): lines.append("Your cooler's full.  [F] Let it go")
-	else: lines.append("[F] Into the cooler (%d/%d)    [Backspace] Let it go" % [Game.S.cooler.size() + 1, Game.S.cooler_cap])
+	if c.release: lines.append("[Enter] Let it go")
+	elif Game.cooler_full(): lines.append("Your cooler's full.  [Enter] Let it go")
+	else: lines.append("[Enter] Into the cooler (%d/%d)    [Backspace] Let it go" % [Game.S.cooler.size() + 1, Game.S.cooler_cap])
 	card_body.text = "\n".join(lines)
 	(card.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color("#d9a521") if c.legend else Color("#2b7ea6")
 	card.visible = true
@@ -225,9 +225,10 @@ func _process(dt: float) -> void:
 	if g != "": gl.append(g)
 	var tc := Story.tour_chip()
 	if tc != "": gl.append(tc)
-	gl.append(Game.tide_chip())
+	var kt := Game.tide_chip()
+	if kt != "": gl.append(kt)
 	var o = Game.cur_order()
-	if o != null: gl.append("Lou's order: done ✓" if Game.S.order.done else "Lou wants: %s (%d/%d)" % [o.s, mini(Game.order_matches().size(), int(o.count)), int(o.count)])
+	if o != null and Town.level == 0: gl.append("Lou's order: done ✓" if Game.S.order.done else "Lou wants: %s (%d/%d)" % [o.s, mini(Game.order_matches().size(), int(o.count)), int(o.count)])
 	goals.text = "\n".join(gl)
 	goals.visible = not help.visible and not journal.visible
 	meter.queue_redraw()
@@ -301,7 +302,17 @@ func _idle_prompt() -> String:
 	var part := Crafting.near(p) if not pl.in_boat() else -1
 	if part >= 0: return "[F] Pick up the %s" % Crafting.PARTS[Crafting.spots[part][1]].to_lower()
 	if fishing.manhole_near() >= 0: return "[F] Fish the manhole    [B] Bait" if Game.S.gear.has("prybar") else "A manhole. The cover's too heavy: Lou sells a pry bar."
-	if not pl.in_boat() and p.distance_to(Boats.MARINA_DOOR) < 1.5: return "[F] Marina counter"
+	if not pl.in_boat() and Town.level == 0 and p.distance_to(Boats.MARINA_DOOR) < 1.5: return "[F] Marina counter"
+	if not pl.in_boat():
+		if Places.at_outfitter(p): return "[F] Calder River Outfitters: sell your catch, buy gear"
+		if Places.at_motel(p): return "[F] Riverview Motor Inn: rest"
+		if Places.at_walt(p, pl.face): return "[F] Talk to Walt"
+		var lc := Places.local_at(p, pl.face)
+		if lc != "": return "[F] Talk to %s" % Places.LOCALS[lc].name.split(" ")[0]
+		if Places.at_oldtimer(p, pl.face): return "[F] Talk to the old-timer"
+		if Places.at_rosa(p, pl.face): return "[F] Talk to Rosa"
+		var st := Places.stop_near(p)
+		if st >= 0: return "[F] Bus stop, %s: the bus and the coach to %s" % [Places.stops()[st][0], Town.NAMES[1 - Town.level]]
 	var k := ""
 	if pl.in_boat():
 		if pl.beach_spot() != null: k = "    [K] Get out"

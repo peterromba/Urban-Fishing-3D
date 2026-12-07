@@ -11,6 +11,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0: out = args[0]
 	DirAccess.make_dir_recursive_absolute(out)
+	if "iw" in args: Game.S.level = 1; Game.S.x = 25.5; Game.S.y = 172.5; Game.S.face = PI / 2
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	_run.call_deferred()
@@ -39,6 +40,122 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "ponds" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; Game.S.sneak_lesson = true; main.hud.shop.close()
+		var nat := 0
+		for v in main.town.natural: if v: nat += 1
+		print("natural tiles ", nat)
+		_view(Vector2(13.0, 20.5), -PI / 2, 0.3, -0.45, 9.0); await _wait(40); await _shot("pond-1-maple")
+		_view(Vector2(13.0, 20.5), -PI / 2, 2.4, -0.75, 16.0); await _wait(20); await _shot("pond-2-maple-high")
+		main.guards.process_mode = Node.PROCESS_MODE_DISABLED
+		for sp in MapView.spots():
+			var nm: String = String(sp[2])
+			if nm.contains("Pond") or nm.contains("Lake") or nm.contains("Lagoon") or nm.contains("Hole"):
+				print("spot ", sp[0], " ", nm, " ", sp[1])
+				_view(sp[1] + Vector2(0, 3.0), -PI / 2, 0.2, -0.7, 13.0); await _wait(30); main.hud.shop.close(); await _wait(3); await _shot("pond-3-%d" % sp[0])
+		get_tree().quit(); return
+	if "ride" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; Game.S.sneak_lesson = true; main.hud.shop.close()
+		main.guards.process_mode = Node.PROCESS_MODE_DISABLED
+		Game.S.gear["bike"] = true; Game.S.gear["skate"] = true
+		var pl: Player = main.player
+		# the start of the longest straight run of road going east
+		var best := Vector2(44.5, 40.0); var bl := 0
+		for y in Town.MH:
+			var n := 0
+			for x in Town.MW:
+				n = n + 1 if Town.t_at(x, y) == Town.T.ROAD and Town.t_at(x, y - 1) == Town.T.ROAD else 0
+				if n > bl: bl = n; best = Vector2(x - n + 2.5, y + 0.0)
+		print("road run ", bl, " from ", best)
+		for r in ["bike", "skate"]:
+			pl.set_ride(r)
+			_view(best + Vector2(30, 0), 0.0, 0.0, -0.3, 6.0); await _wait(5)
+			Input.action_press("up")
+			for q in 10:
+				await _wait(5)
+				print(r, " v ", snapped(pl.ride_v, 0.1), " ", pl.tile_pos().snapped(Vector2(0.1, 0.1)), " locked ", pl.locked, " mode ", pl.ride_mode, " in ", Input.get_vector("left", "right", "up", "down"))
+			print(r, " speed ", pl.ride_v, " at ", pl.tile_pos())
+			Input.action_release("up")
+			pl.yaw = -pl.face; pl.pitch = -0.15; pl.dist = 4.0; pl.arm.spring_length = 4.0
+			await _wait(4); await _shot("ride-%s-1-side" % r)
+			pl.yaw = -pl.face + PI / 2 + PI * 0.8; pl.pitch = -0.3; pl.dist = 5.0; pl.arm.spring_length = 5.0
+			Input.action_press("up"); await _wait(8); await _shot("ride-%s-2-behind" % r)
+			Input.action_release("up"); await _wait(40)
+			pl.yaw = -pl.face + PI / 2 - 0.4; pl.pitch = -0.2; pl.dist = 4.0; pl.arm.spring_length = 4.0
+			await _wait(4); await _shot("ride-%s-3-front-still" % r)
+		get_tree().quit(); return
+	if "roof" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; main.hud.shop.close()
+		_view(Vector2(48.0, 33.5), -PI / 2, 0.2, -0.75, 12.0); await _wait(40); await _shot("roof-1")
+		_view(Vector2(48.0, 33.5), -PI / 2, 2.6, -0.45, 14.0); await _wait(20); await _shot("roof-2")
+		get_tree().quit(); return
+	if "counter" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; main.hud.shop.close()
+		var cs: Vector2 = main.lous.counter_spot()
+		_view(cs + Vector2(-0.3, 0.2), -PI / 2, 0.7, -0.3, 3.0); await _wait(40); main.hud.shop.close(); await _wait(5); await _shot("counter-1")
+		_view(cs + Vector2(0.0, 0.2), -PI / 2, 1.5, -0.1, 3.2); await _wait(20); main.hud.shop.close(); await _wait(5); await _shot("counter-2-side")
+		_view(cs + Vector2(0.0, 1.5), -PI / 2, 0.4, -0.05, 2.0); await _wait(20); await _shot("counter-3-feet")
+		get_tree().quit(); return
+	if "lamp" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; main.hud.shop.close(); main.guards.process_mode = Node.PROCESS_MODE_DISABLED
+		if "nolamp" not in OS.get_cmdline_user_args(): Game.S.gear["flashlight"] = true
+		Game.S.min = 22 * 60.0
+		var p := Vector2(37.6, 51.2)
+		var fc := 0.0
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			if Town.is_water_t(Town.t_at(floori(p.x + d.x * 1.5), floori(p.y + d.y * 1.5))): fc = d.angle()
+		print("tiles E ", Town.t_at(39, 51), " W ", Town.t_at(36, 51), " N ", Town.t_at(37, 49), " S ", Town.t_at(37, 53))
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			if Town.is_water_t(Town.t_at(floori(p.x + d.x * 1.6), floori(p.y + d.y * 1.6))): fc = d.angle()
+		_view(p, fc, 0.0, -0.45, 6.0); await _wait(60); await _shot("lamp-1")
+		_view(p, fc, 0.5, -0.3, 4.0); await _wait(20); await _shot("lamp-2")
+		get_tree().quit(); return
+	if "wild" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; Game.S.sneak_lesson = true; main.hud.shop.close()
+		main.guards.process_mode = Node.PROCESS_MODE_DISABLED
+		var w: Wildlife = main.wild
+		print("ducks ", w.ducks.size(), " herons ", w.herons.size())
+		if w.ducks.size() > 0:
+			var d: Dictionary = w.ducks[0]
+			_view(d.pos + Vector2(0, 5.0), -PI / 2, 0.25, -0.3, 6.0); await _wait(40); await _shot("wild-1-ducks")
+		if w.herons.size() > 0:
+			var h: Dictionary = w.herons[0]
+			_view(h.pos + Vector2(4.2, 4.2), -PI * 0.75, 0.0, -0.25, 5.0); await _wait(30); await _shot("wild-2-heron")
+		# a fish jump: stand by the water and wait for one, then catch it mid-air
+		_view(Vector2(13.0, 20.5), -PI / 2, 0.3, -0.35, 8.0)
+		for k in 600:
+			w.jump_t = minf(w.jump_t, 0.5)
+			await _wait(1)
+			if not w.jump.is_empty() and w.jump.t > w.jump.len * 0.4:
+				var jp: Vector2 = w.jump.a
+				print("jump at ", jp, " ", w.jump.len)
+				main.player.yaw = -(jp - main.player.tile_pos()).angle() + PI / 2 + PI
+				await _shot("wild-3-jump"); break
+		await _wait(30); await _shot("wild-4-ring")
+		get_tree().quit(); return
+	if "locals" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; main.hud.shop.close()
+		main.guards.process_mode = Node.PROCESS_MODE_DISABLED
+		Game.S.min = 11 * 60.0
+		_view(Vector2(26.5, 79.0), -PI / 2, 0.4, -0.3, 5.0); await _wait(40); await _shot("locals-1-marge")
+		main._talk_local("marge"); await _wait(10); await _shot("locals-2-marge-talk")
+		main.hud.shop.close(); await _wait(5)
+		Game.S.min = 22 * 60.0
+		_view(Vector2(46.4, 94.2), 0.3, -0.5, -0.2, 5.0); await _wait(40); await _shot("locals-3-hector")
+		Game.S.rep = 60
+		main._talk_local("hector"); await _wait(10); await _shot("locals-4-hector-talk")
+		get_tree().quit(); return
+	if "floor" in OS.get_cmdline_user_args():
+		Game.S.bait_tip = true; main.hud.shop.close()
+		_view(Vector2(48.0, 29.6), 0.0, 0.35, -0.35, 4.5); await _wait(40); await _shot("floor-1")
+		_view(Vector2(48.0, 30.2), -0.3, 0.6, -0.4, 4.5); await _wait(20); await _shot("floor-2")
+		get_tree().quit(); return
+	if "fold" in OS.get_cmdline_user_args():
+		await _fold_test(); get_tree().quit(); return
+	if "bus" in OS.get_cmdline_user_args():
+		await _bus_test(); get_tree().quit(); return
+	if "iw" in OS.get_cmdline_user_args():
+		await _iw_test(); get_tree().quit(); return
 	if "folk" in OS.get_cmdline_user_args():
 		await _folk_test(); get_tree().quit(); return
 	if "rods" in OS.get_cmdline_user_args():
@@ -839,3 +956,68 @@ func _lures_test() -> void:
 	main.hud.shop.close()
 	main._toggle_map(); main.hud.map.zoom = 4.0; main.hud.map.center = Vector2(14, 12); await _wait(5); await _shot("lu-9-map")
 	main._toggle_map()
+
+## Ironwater: the town from a few places, the coach, Dot's counter, the motel and Walt.
+func _iw_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	print("level ", Town.level, " spots ", MapView.spots().map(func(s): return s[0]))
+	main.hud.shop.close()
+	var views := [["iw-1-station", Vector2(25.5, 172.5), -PI / 2, 0.0, -0.35, 12.0], ["iw-2-outfitter", Places.OUTFITTER + Vector2(0, 1.5), -PI / 2, 0.0, -0.3, 8.0],
+		["iw-3-dam", Vector2(56.0, 52.0), -PI / 2, 0.0, -0.3, 22.0], ["iw-4-viaduct", Vector2(40.5, 98.5), -PI / 2, 0.0, -0.15, 14.0],
+		["iw-5-walt", Places.WALT + Vector2(-1.6, 1.0), -0.3, 0.0, -0.25, 5.0], ["iw-6-motel", Places.MOTEL + Vector2(0, 1.5), -PI / 2, 0.0, -0.3, 8.0],
+		["iw-7-viaduct-river", Vector2(56.0, 106.0), -PI / 2, 0.0, -0.1, 20.0]]
+	for v in views:
+		_view(v[1], v[2], v[3], v[4], v[5]); await _wait(40); await _shot(v[0])
+	S.min = 22 * 60.0; _view(Vector2(40.5, 98.5), -PI / 2, 0.0, -0.15, 14.0); await _wait(60); await _shot("iw-8-viaduct-night")
+	S.min = 10 * 60.0
+	_view(Places.STOPS[1][1][1] + Vector2(0, 1.5), -PI / 2, 0.4, -0.2, 5.0); await _wait(30); await _shot("iw-16-stop")
+	main.player.set_tile_pos(Places.STOPS[1][1][1]); await _wait(5)
+	main._open_coach(1); await _shot("iw-9-coach")
+	main.hud.shop.close(); main.hud.shop.open_dot(); await _shot("iw-10-dot")
+	main.hud.shop.tab = "gear"; main.hud.shop._rebuild(); await _shot("iw-11-dot-gear")
+	main.hud.shop.close(); main._open_motel(); await _shot("iw-12-motel")
+	main.hud.shop.close(); main._talk_walt(); await _shot("iw-13-walt")
+	main.hud.shop.close(); S.coach_in = true; S.iw_seen = false; main._welcome(); await _shot("iw-14-arrival")
+	main.hud.shop.close(); main.hud.map.open(); await _wait(10); await _shot("iw-15-map")
+
+## The Route 1 bus: a stop, the bus card and the map with the stops on it.
+func _bus_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	main.hud.shop.close()
+	var bp: Vector2 = Places.stops()[2][1]
+	_view(bp + Vector2(-1.5, 0.5), 0.0, 0.5, -0.2, 5.0); await _wait(40); await _shot("bus-1-stop")
+	main.player.set_tile_pos(bp); await _wait(5)
+	main._open_coach(2); await _shot("bus-2-card")
+	main.hud.shop.close(); main.hud.map.open(); main.hud.map.zoom = 1.0; await _wait(10); await _shot("bus-3-map")
+	main.hud.map.close()
+	# the old-timer and Rosa
+	_view(Places.OLDTIMER + Vector2(-1.2, -1.0), 0.6, 0.6, -0.2, 3.5); await _wait(40); await _shot("bus-4-oldtimer")
+	main.player.set_tile_pos(Places.OLDTIMER + Vector2(-1.0, 0)); main.player.face = 0.0; await _wait(3)
+	main._talk_oldtimer(); await _shot("bus-5-oldtimer-tip")
+	main.hud.shop.close()
+	_view(Places.ROSA + Vector2(-1.3, -0.4), 0.3, 0.6, -0.2, 3.5); await _wait(40); await _shot("bus-6-rosa")
+	main._talk_rosa(); await _shot("bus-7-rosa-tip")
+
+## The rod in two pieces while you walk, and going back together when you cast.
+func _fold_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	main.hud.shop.close()
+	var pl: Player = main.player
+	var a: Angler = pl.angler
+	print("fold at start ", a.fold)
+	# walk along the path by the pond for a couple of seconds
+	_view(Vector2(10.0, 11.2), 0.0, 1.9, -0.15, 3.2)
+	Input.action_press("right"); await _wait(70); Input.action_release("right"); await _wait(25)
+	print("fold after walking ", a.fold)
+	pl.yaw = -pl.face + PI / 2 + PI + 1.9; await _wait(5); await _shot("fold-1-carried")
+	pl.yaw = -pl.face + PI / 2 + PI + 0.5; await _wait(5); await _shot("fold-2-carried-back")
+	# cast: it goes back together first
+	a.want_join = true
+	for i in 6:
+		await _wait(4)
+		pl.yaw = -pl.face + PI / 2 + PI + 1.9
+		if i in [1, 3]: await _shot("fold-3-joining-%d" % i)
+	await _wait(20); print("fold after joining ", a.fold); await _shot("fold-4-together")

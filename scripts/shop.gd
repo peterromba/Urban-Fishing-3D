@@ -12,6 +12,7 @@ signal closed
 
 const BAIT_TIP := "\"Worms catch a bit of everything. Bread for mullet, tilapia and koi. Hot dogs for catfish. Lures for bass. Live shrimp for snook, tarpon and redfish. Press B to switch.\""
 const MARINA_HELLO := ["Mind the dock lines.", "No running on the docks.", "Fuel's on the left.", "You smell like Lou's."]
+const DOT_HELLO := ["Florida plates on that cooler? Huh.", "Walleye are on. Or they will be.", "Don't let Walt tell you the dam's haunted.", "Wipe your boots, hon."]
 const HELLO := ["What'd you catch?", "Wipe your feet.", "Back again?", "Don't touch the shrimp.", "Tell me it's a big one."]
 
 var tab := "sell"
@@ -66,6 +67,41 @@ func open_bench() -> void:
 	Sound.play("ui_click", -6.0)
 	_rebuild()
 
+## Dot's counter at Calder River Outfitters in Ironwater: sell your catch and buy Lou's gear.
+func open_dot() -> void:
+	where = "dot"; tab = "sell"
+	hello = DOT_HELLO.pick_random()
+	visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Sound.play("bell", -6.0)
+	_rebuild()
+
+## A list to pick from (the coach, the motel): a heading, a line said, some text, then rows of
+## [name, description, button, callable, enabled], and a button to walk away.
+var list_parts: Array = []
+func show_list(head: String, said: String, text: String, rows: Array, back: String) -> void:
+	list_parts = [head, said, text, rows, back]; where = "list"; tab = "list"
+	visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_rebuild()
+
+func _draw_list() -> void:
+	var first: Button = null
+	_label(String(list_parts[0]).to_upper(), 15, Color("#e2583e"))
+	_label("\"%s\"" % list_parts[1], 28)
+	_label(list_parts[2], 17, Color("#5a4a3a"))
+	var scroll := ScrollContainer.new(); scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 6); scroll.add_child(list)
+	for r in list_parts[3]:
+		var on: Callable = r[3]
+		var b := _row(r[0], r[1], r[2], func(): on.call(), r[4])
+		if first == null and not b.disabled: first = b
+	var foot := HBoxContainer.new(); foot.add_theme_constant_override("separation", 18); body.add_child(foot)
+	_label("Cash %s    Cooler %d/%d" % [Game.money(Game.S.cash), Game.S.cooler.size(), Game.S.cooler_cap], 20, Color("#1d3b4f"), foot).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var back := _button(list_parts[4] + "  [Esc]", close, true, true, foot)
+	_focus.call_deferred(first if first else back)
+
 ## A page of text with one button, over the game. then runs when you press it (it closes the page if empty).
 func show_page(parts: Array, btn: String, then := Callable()) -> void:
 	page_parts = parts; page_btn = btn; page_then = then; tab = "page"
@@ -76,7 +112,7 @@ func show_page(parts: Array, btn: String, then := Callable()) -> void:
 func close() -> void:
 	visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if tab in ["tip", "page", "boats", "slam", "bench", "rodbench"]: tab = "sell"
+	if tab in ["tip", "page", "boats", "slam", "bench", "rodbench", "list"]: tab = "sell"
 	where = "lou"
 	closed.emit()
 
@@ -126,7 +162,10 @@ func _rebuild() -> void:
 		return
 	if where == "marina": _draw_marina(); return
 	if where == "bench": _draw_bench(); return
-	_label("LOU'S BAIT & TACKLE · SINCE 1977", 15, Color("#e2583e"))
+	if where == "list": _draw_list(); return
+	var dot := where == "dot"
+	if dot and tab not in ["sell", "gear"]: tab = "sell"
+	_label("CALDER RIVER OUTFITTERS · IRONWATER" if dot else "LOU'S BAIT & TACKLE · SINCE 1977", 15, Color("#e2583e"))
 	if tab == "tip":
 		# the first time in: Lou's bait lesson
 		_label("\"First time? Listen up.\"", 28)
@@ -140,10 +179,10 @@ func _rebuild() -> void:
 	_label("\"%s\"" % hello, 28)
 	var tabs := HBoxContainer.new(); tabs.add_theme_constant_override("separation", 8); body.add_child(tabs)
 	var tsell := _button("Sell", func(): tab = "sell"; _rebuild(), true, tab == "sell", tabs)
-	var torder := _button("Today's order", func(): tab = "order"; _rebuild(), true, tab == "order", tabs)
+	if not dot: _button("Today's order", func(): tab = "order"; _rebuild(), true, tab == "order", tabs)
 	var tgear := _button("Gear", func(): tab = "gear"; _rebuild(), true, tab == "gear", tabs)
-	_button("Tell a story", func(): tab = "story"; _rebuild(), true, tab == "story", tabs)
-	if int(S.saga.ch) > 0: _button("Lou's note", func(): tab = "note"; _rebuild(), true, tab == "note", tabs)
+	if not dot: _button("Tell a story", func(): tab = "story"; _rebuild(), true, tab == "story", tabs)
+	if int(S.saga.ch) > 0 and not dot: _button("Lou's note", func(): tab = "note"; _rebuild(), true, tab == "note", tabs)
 	elif tab == "note": tab = "sell"
 	var scroll := ScrollContainer.new(); scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
@@ -151,7 +190,7 @@ func _rebuild() -> void:
 	if tab == "sell":
 		if strip_msg != "": _label(strip_msg + " Make lures from parts at the workbench beside your house.", 16, Color("#2f7d4a"), list); strip_msg = ""
 		if S.cooler.is_empty():
-			_label(("Sold for %s. " % Game.money(last_sale) if last_sale else "") + "Your cooler is empty. Lou buys anything with fins, and some things without.", 18, Color("#1d3b4f"), list)
+			_label(("Sold for %s. " % Game.money(last_sale) if last_sale else "") + ("Your cooler is empty. Dot buys anything that swims in the Calder." if dot else "Your cooler is empty. Lou buys anything with fins, and some things without."), 18, Color("#1d3b4f"), list)
 		else:
 			var total := 0
 			for c in S.cooler: total += int(c.value)
@@ -165,8 +204,8 @@ func _rebuild() -> void:
 				if first == null: first = b
 			var all := _button("Sell everything for " + Game.money(total), _sell_all, true, true, list)
 			if first == null: first = all
-		_label("Lou pays the same every day.", 15, Color("#6b6f74"), list)
-		if Story.species_got() < Story.SPECIES_EARLY:
+		_label("Dot pays the same as Lou, every day. Lou still wants to hear your fish stories back home." if dot else "Lou pays the same every day.", 15, Color("#6b6f74"), list)
+		if not dot and Story.species_got() < Story.SPECIES_EARLY:
 			var tips := Story.lou_tips(3)
 			if not tips.is_empty():
 				_label("Lou: \"Still learning? Here's what's biting on the public water. No gear, no guards.\"", 16, Color("#5a4a3a"), list)
@@ -205,7 +244,8 @@ func _rebuild() -> void:
 			_button("Pay " + Game.money(can), func(): _pay(99999), can >= 1, true, row)
 			if not b1.disabled: first = b1
 	else:
-		_label("Lou's bait chart: " + BAIT_TIP.trim_prefix("\"").trim_suffix("\""), 15, Color("#6b6f74"), list)
+		if dot: _label("Dot: \"Same catalog as Lou. We order from the same guy.\" River fish like worms, crawlers on the bottom and lures in the current.", 15, Color("#6b6f74"), list)
+		else: _label("Lou's bait chart: " + BAIT_TIP.trim_prefix("\"").trim_suffix("\""), 15, Color("#6b6f74"), list)
 		for g in Game.gear_at(""):
 			var gd: Dictionary = g
 			var owned := Game.owns(g)
@@ -214,10 +254,10 @@ func _rebuild() -> void:
 			var name: String = g.n + (" (%d now)" % S.cooler_cap if g.id == "cooler" else "")
 			var b := _row(name, g.ds, btn, func(): _buy(gd), not owned and not locked and S.cash >= int(g.price))
 			if first == null and not b.disabled: first = b
-		_label("Your rod: %s. Boats, squid and big-game tackle are at the marina, on the bay." % Game.rod().name, 15, Color("#6b6f74"), list)
+		_label(("Your rod: %s. The marina's boats and big-game tackle are back in Port Mullet." if dot else "Your rod: %s. Boats, squid and big-game tackle are at the marina, on the bay.") % Game.rod().name, 15, Color("#6b6f74"), list)
 	var foot := HBoxContainer.new(); foot.add_theme_constant_override("separation", 18); body.add_child(foot)
 	_label("Cash %s    Cooler %d/%d    Rep %d" % [Game.money(S.cash), S.cooler.size(), S.cooler_cap, int(S.rep)], 20, Color("#1d3b4f"), foot).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var back := _button("Back to the shop floor  [Esc]", close, true, true, foot)
+	var back := _button(("Back outside" if dot else "Back to the shop floor") + "  [Esc]", close, true, true, foot)
 	if first == null: first = tsell if tab != "sell" else tgear
 	_focus.call_deferred(first)
 	last_sale = 0
@@ -414,5 +454,7 @@ func _buy(g: Dictionary) -> void:
 		if g.id == "skiff": Boats.parked()["skiff"] = [Boats.SKIFF_SLIP.x, Boats.SKIFF_SLIP.y, PI / 2, Boats.SKIFF_SLIP.x, Boats.SKIFF_SLIP.y]
 		if g.id == "skiff": hello = "She's yours. First slip on the docks. Don't let her run dry."
 		elif g.id == "kayak": hello = "It's out back. Carry it to any canal and press K."
+		elif g.id == "skate": hello = "Don't break your neck. Press R to hop on."
+		elif g.id == "bike": hello = "Tires are pumped. Press R to ride it."
 	Game.save_game()
 	_rebuild()

@@ -38,7 +38,7 @@ func build() -> void:
 		n.add_child(star)
 		add_child(n)
 		glints.append([n, star])
-	_bench()
+	if Town.level == 0: _bench()   # the workbench is at home, in Port Mullet
 	_refresh()
 
 ## A soft four-pointed star, drawn once.
@@ -92,7 +92,7 @@ func _bench() -> void:
 	body.add_child(cs); b.add_child(body)
 
 ## Within reach of the bench.
-static func at_bench(p: Vector2) -> bool: return p.distance_to(Crafting.BENCH + Vector2(0.55, 0.0)) < 1.0
+static func at_bench(p: Vector2) -> bool: return Town.level == 0 and p.distance_to(Crafting.BENCH + Vector2(0.55, 0.0)) < 1.0
 
 func _refresh() -> void:
 	for i in glints.size(): glints[i][0].visible = Crafting.available(i)

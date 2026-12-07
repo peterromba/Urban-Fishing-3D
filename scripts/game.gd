@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Game": the fishing data from the 2D game, the clock, what you've caught, and the controls.
 ## Trimmed down from the 2D game's game.gd: money, the cooler, Lou's and the marina's gear, boats, the story and saving.
 
-const MINUTES_PER_SECOND := 4.0       # one game hour every 15 seconds, as in the 2D game
+const MINUTES_PER_SECOND := 2.0       # one game hour every 30 seconds (the 2D game's 15 felt too quick here)
 const TS := 2.0                       # one 2D tile is 2 m across in 3D
 
 var spots := {}        # region id -> { name, access, fish: [...] }, Port Mullet's 17 spots
@@ -13,6 +13,8 @@ var fish_models := {}  # fish name -> "fish/bass" etc. under res://models/
 signal new_day
 signal news(text: String, mast: String)   # a Gazette headline, for the pop-up
 var orders: Array = []  # Lou's daily orders (the 2D game's orders.json)
+var tips: Array = []    # the old-timer's tips, each with the rep it takes to hear it
+var tips2: Array = []   # Rosa's
 var gear: Array = []   # what Lou sells: rods, baits and the bigger cooler (from the 2D game's gear.json)
 
 ## The game state. The same keys the 2D game uses where they matter for fishing.
@@ -26,6 +28,7 @@ var wx := { "k": "sunny", "rain": 0.0, "cloud": 0.1, "storm": false }
 static func fresh() -> Dictionary:
 	return {
 		"day": 1, "min": 6 * 60 + 30.0, "bait": "worms", "rod": 0,
+		"level": 0,        # the town you're in: 0 Port Mullet, 1 Ironwater (the coach goes between them)
 		"homerod": {}, "use_home": false,   # the rod you built at the workbench, and whether you're fishing it
 		"cash": 30, "gear": {}, "cooler": [], "cooler_cap": 5,   # as you start in the 2D game
 		"journal": {},     # fish name -> { w, n, spot, legend }
@@ -48,6 +51,8 @@ func _ready() -> void:
 	rods = _load_json("res://data/rod.json")
 	fish_models = _load_json("res://data/fish_models.json")
 	gear = _load_json("res://data/gear.json")
+	tips = _load_json("res://data/tips.json")
+	tips2 = _load_json("res://data/tips2.json")
 	orders = _load_json("res://data/orders.json")
 	_setup_inputs()
 	if not testing: load_game()
@@ -72,7 +77,7 @@ func load_game() -> void:
 		if S.has(k) and S[k] is Dictionary and d[k] is Dictionary and k in ["saga", "stats", "act2"]: S[k].merge(d[k], true)
 		else: S[k] = d[k]
 	# JSON brings every number back as a float; keep the counters whole
-	for k in ["day", "cash", "cooler_cap", "rod", "caught", "worth", "rep", "story_day"]: S[k] = int(S[k])
+	for k in ["day", "cash", "cooler_cap", "rod", "caught", "worth", "rep", "story_day", "level"]: S[k] = int(S[k])
 	S.dose = float(S.dose)
 	S.min = float(S.min)
 	for k in ["ch", "paid_ch", "left", "fin_day"]: S.saga[k] = int(S.saga[k])
@@ -101,6 +106,7 @@ func reset() -> void:
 func _load_json(path: String) -> Variant:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
+var skip_title := false  # set when the coach reloads the scene in another town
 var hold_clock := false   # the title screen stops the clock while it's up
 
 func _process(dt: float) -> void:
@@ -128,7 +134,7 @@ func _day_news() -> void:
 	elif Story.tour_day(int(S.day) + 1): add_news("Mullet Bay Slam Tomorrow; TV Angler Trent Marlowe 'Already Practicing His Speech'")
 
 # ---------- the king tide floods Low Street every fourth day, 10 AM to 2 PM (as in the 2D game) ----------
-func tide_day() -> bool: return int(S.day) % 4 == 3
+func tide_day() -> bool: return int(S.day) % 4 == 3 and int(S.get("level", 0)) == 0
 func flood_level() -> float:
 	if not tide_day(): return 0.0
 	var h := hour()
@@ -139,6 +145,7 @@ func flood_level() -> float:
 func flooded() -> bool: return flood_level() > 0.5
 ## The goals list's line about the tide.
 func tide_chip() -> String:
+	if int(S.get("level", 0)) != 0: return ""   # Low Street's king tide is Port Mullet's
 	if tide_day(): return "King tide! Low Street is flooded" if flooded() else "King tide today, 10 AM to 2 PM" if hour() < 10 else "King tide is over for today"
 	var d := 3 - int(S.day) % 4
 	return "Next king tide: " + ("in %d days" % (4 + d) if d <= 0 else "tomorrow" if d == 1 else "in %d days" % d)
@@ -219,13 +226,13 @@ func _setup_inputs() -> void:
 		"up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 		"action": [KEY_F, KEY_SPACE], "cancel": [KEY_BACKSPACE], "bait": [KEY_B], "run": [KEY_SHIFT],
 		"help": [KEY_H], "journal": [KEY_J], "pause": [KEY_ESCAPE], "fullscreen": [KEY_F11], "new_game": [KEY_F10],
-		"boat": [KEY_K], "map": [KEY_M], "camlock": [KEY_C],
+		"boat": [KEY_K], "map": [KEY_M], "camlock": [KEY_C], "keep": [KEY_ENTER, KEY_KP_ENTER], "ride": [KEY_R],
 	}
 	var pads := {
 		"action": [JOY_BUTTON_A], "cancel": [JOY_BUTTON_B], "bait": [JOY_BUTTON_X], "journal": [JOY_BUTTON_BACK],
 		"pause": [JOY_BUTTON_START], "left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT],
 		"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN], "run": [JOY_BUTTON_LEFT_STICK],
-		"boat": [JOY_BUTTON_Y], "map": [JOY_BUTTON_RIGHT_SHOULDER], "camlock": [JOY_BUTTON_RIGHT_STICK],
+		"boat": [JOY_BUTTON_Y], "map": [JOY_BUTTON_RIGHT_SHOULDER], "camlock": [JOY_BUTTON_RIGHT_STICK], "keep": [JOY_BUTTON_Y], "ride": [JOY_BUTTON_LEFT_SHOULDER],
 	}
 	for a in keys:
 		if not InputMap.has_action(a): InputMap.add_action(a, 0.2)

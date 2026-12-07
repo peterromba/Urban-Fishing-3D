@@ -61,6 +61,18 @@
   "multi": true
  },
  {
+  "id": "skate",
+  "n": "Skateboard",
+  "ds": "Twice as quick as walking on the streets and sidewalks, slow on grass and sand. Press R to hop on and off; it goes under your arm when you fish.",
+  "price": 40
+ },
+ {
+  "id": "bike",
+  "n": "Bicycle",
+  "ds": "A secondhand city bike with a basket for the bait. The quickest way round town, and it still gets you over the grass. Press R to get on and off (again for the skateboard, if you have both).",
+  "price": 95
+ },
+ {
   "id": "kayak",
   "n": "Kayak",
   "ds": "Paddle the canals, slip under the bridges, and fish from the water side. Press K at the edge of a canal, the river or the bay.",

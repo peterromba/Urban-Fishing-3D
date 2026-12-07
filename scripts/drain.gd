@@ -17,6 +17,7 @@ var open := false
 
 func build(town_3d: Town3D) -> void:
 	town = town_3d
+	if Town.level != 0: return   # the storm drain is in Port Mullet
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var conc := Color("#9a978d")
 	var x0 := float(RECT.position.x)
@@ -64,6 +65,7 @@ func build(town_3d: Town3D) -> void:
 
 ## Opens the grate (swung back against the wall inside) once you have a flashlight and waders.
 func update() -> void:
+	if bars == null: return
 	var want: bool = Game.S.gear.has("flashlight") and Game.S.gear.has("waders")
 	if want == open and bars.get_meta("set", false): return
 	bars.set_meta("set", true)
@@ -74,6 +76,7 @@ func update() -> void:
 
 ## Inside the culvert (tile units).
 static func inside(p: Vector2) -> bool:
+	if Town.level != 0: return false
 	return Rect2(Vector2(RECT.position) + Vector2(1, 1), Vector2(RECT.size) - Vector2(2, 2)).has_point(p)
 
 ## Standing at the grate without the gear: why you can't go in.
@@ -84,4 +87,4 @@ static func block_reason() -> String:
 	if miss.is_empty(): return ""
 	return "The storm drain grate. You need %s to go down there. Lou sells %s." % [" and ".join(miss), "both" if miss.size() > 1 else "it"]
 
-static func near_grate(p: Vector2) -> bool: return p.distance_to(Vector2(GRATE.x + 0.5, GRATE.y - 0.3)) < 1.4
+static func near_grate(p: Vector2) -> bool: return Town.level == 0 and p.distance_to(Vector2(GRATE.x + 0.5, GRATE.y - 0.3)) < 1.4

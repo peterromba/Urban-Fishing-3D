@@ -40,6 +40,9 @@ var duck := 0.0               # 0 sitting up, 1 lying back to get under a bridge
 var paddle_t := 0.0
 var stroke_t := 0.0
 var wake: CPUParticles3D
+var ride_node: Node3D          # the skateboard or bicycle under you
+var ride_mode := ""
+var ride_v := 0.0             # how fast you're rolling, which carries on a little when you let go
 var flashlight: SpotLight3D    # Lou's flashlight: on in the storm drain and after dark
 
 # the camera
@@ -86,6 +89,7 @@ func _build_model() -> void:
 func set_gear(lamp_on: bool, waders: bool) -> void:
 	flashlight.light_energy = move_toward(flashlight.light_energy, 3.0 if lamp_on else 0.0, 0.25)
 	flashlight.visible = flashlight.light_energy > 0.01
+	angler.pool.light_energy = flashlight.light_energy * 0.35; angler.pool.visible = flashlight.visible
 	if waders != angler.bib.visible: angler.set_waders(waders)
 
 ## Where you are in 2D tile units, like the 2D player's position.
@@ -134,6 +138,8 @@ func _physics_process(dt: float) -> void:
 	_sync_boat()
 	var input := Input.get_vector("left", "right", "up", "down")
 	if boat_mode != "": _boat_physics(dt, input); return
+	_sync_ride()
+	if ride_mode != "": _ride_physics(dt, input); return
 	var v := Vector2.ZERO
 	if not locked and input.length() > 0.05:
 		var dir := cam_right() * input.x + cam_fwd() * -input.y
@@ -145,6 +151,54 @@ func _physics_process(dt: float) -> void:
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 20.0 * dt
 	move_and_slide()
 	_animate(dt, v.length())
+
+# ---------- the skateboard and the bike ----------
+func riding() -> String: return String(Game.S.get("ride", ""))
+func set_ride(r: String) -> void: Game.S.ride = r
+
+func _sync_ride() -> void:
+	var want := riding() if not in_boat() else ""
+	if want == ride_mode: return
+	ride_mode = want
+	if ride_node: ride_node.queue_free(); ride_node = null
+	angler.ride = want; angler.grips = []
+	ride_v = 0.0
+	if want == "": return
+	ride_node = Rides.bicycle() if want == "bike" else Rides.skateboard()
+	angler.add_child(ride_node)
+	if want == "bike": angler.grips = [ride_node.get_node("Grip0"), ride_node.get_node("Grip1")]
+
+## Rolling: speed builds up and runs down instead of starting and stopping like your feet, the bike
+## turns wider than you walk, and you go slower off the pavement (Rides.speed).
+func _ride_physics(dt: float, input: Vector2) -> void:
+	var p := tile_pos()
+	var top := Rides.speed(ride_mode, Town.t_at(floori(p.x), floori(p.y)), Input.is_action_pressed("run"))
+	var push := minf(1.0, input.length()) if not locked else 0.0
+	if push > 0.05:
+		var dir := cam_right() * input.x + cam_fwd() * -input.y
+		face = lerp_angle(face, dir.angle(), minf(1.0, dt * (5.0 if ride_mode == "bike" else 7.0)))
+		ride_v = move_toward(ride_v, top * push, dt * (5.0 if ride_mode == "bike" else 4.0))
+		# a kick with the back foot every so often to keep the board going
+		if ride_mode == "skate" and angler.push <= 0.0 and ride_v < top * push * 0.9: angler.push = 1.0
+	else:
+		ride_v = move_toward(ride_v, 0.0, dt * (4.0 if ride_mode == "bike" else 2.5))
+	if ride_v > top: ride_v = move_toward(ride_v, top, dt * 8.0)   # onto grass or sand
+	angler.push = maxf(0.0, angler.push - dt * 1.6)
+	var v := Vector2.from_angle(face) * ride_v
+	velocity.x = v.x; velocity.z = v.y
+	velocity.y = 0.0 if is_on_floor() else velocity.y - 20.0 * dt
+	move_and_slide()
+	# bumped into something: you stop
+	var real := Vector2(get_real_velocity().x, get_real_velocity().z).length()
+	if ride_v > 1.0 and real < ride_v * 0.3: ride_v = real
+	# the wheels roll and the pedals go round
+	if ride_mode == "bike":
+		angler.pedal += dt * ride_v * (1.0 if push > 0.05 else 0.0) * 1.4
+		ride_node.get_node("Crank").rotation.x = -angler.pedal
+		for i in 2: ride_node.get_node("Wheel%d" % i).rotation.x -= dt * ride_v / 0.34
+	else:
+		for w in get_tree().get_nodes_in_group("ride_wheel"): (w as Node3D).rotate_x(-dt * ride_v / 0.028)
+	_animate(dt, 0.0)
 
 # ---------- the boats ----------
 func in_boat() -> bool: return Game.S.get("boat", false)

@@ -34,7 +34,7 @@ var gates := {}        # "hoa" / "park" -> { leaves: [Node3D, Node3D], shape: Co
 var park_sign: Label3D
 
 func setup() -> void:
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/watch.json"))
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(["res://data/watch.json", "res://data/watch2.json"][Town.level]))
 	for k in d.exit: exits[int(k)] = Vector2(d.exit[k][0], d.exit[k][1])
 	for k in d.zname: znames[int(k)] = d.zname[k]
 	cone_mat = StandardMaterial3D.new()
@@ -49,6 +49,7 @@ func setup() -> void:
 		w.wp = 1; w.alert = 0.0; w.seen = false
 		_make_body(w)
 		watchers.append(w)
+	if Town.level != 0: return   # Heron Lakes' gate, Sunsplash's gate and the airport's jets are Port Mullet's
 	_make_gate("hoa", HOA_GATE, Color("#22282c"), Color("#eadcc2"))
 	_make_gate("park", PARK_GATE, Color("#2f8a5c"), Color("#e2b04a"))
 	park_sign = Label3D.new(); park_sign.text = "CLOSED"; park_sign.font_size = 40; park_sign.pixel_size = 0.01
@@ -128,6 +129,7 @@ var clock := 0.0
 func update(dt: float) -> void:
 	clock += dt
 	var pp := player.tile_pos()
+	if Town.level != 0: plane_t = 30.0; hoa_t = 20.0   # no jets or residents' cars in Ironwater
 	var was_plane := plane_t < 5
 	plane_t = fmod(plane_t + dt, PLANE_CYCLE)
 	if plane_t < 5 and not was_plane and pp.distance_to(Vector2(96, 99)) < 45:
@@ -182,6 +184,7 @@ func update(dt: float) -> void:
 
 ## The gates: closed ones stop you, except from inside (you can always walk out).
 func gate_blocks(which: String) -> bool:
+	if Town.level != 0: return false
 	var pz := zone_at(player.tile_pos())
 	if which == "hoa": return not hoa_open and pz != 6
 	return not park_open() and pz != 5
@@ -348,6 +351,7 @@ func _draw_all(pp: Vector2) -> void:
 			im.surface_set_color(edge.lerp(col, 0.45)); im.surface_add_vertex(_gpos(pts[i + 1]))
 		im.surface_end()
 	# the resident's car and the gates
+	if Town.level != 0: return
 	var c = hoa_car_pos()
 	hoa_car.visible = c != null
 	if c != null:

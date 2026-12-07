@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://d3y2v1m3yy2ki"
+path="res://.godot/imported/crappie_normal_4.jpg-679f23406ddbd7c8f6d2c9bab1483dc8.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "0f7a76fa0a39dbf9aad58a026a512f19"
+}
+
+[deps]
+
+source_file="res://models/fish/crappie_normal_4.jpg"
+dest_files=["res://.godot/imported/crappie_normal_4.jpg-679f23406ddbd7c8f6d2c9bab1483dc8.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

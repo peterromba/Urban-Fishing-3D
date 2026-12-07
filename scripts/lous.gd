@@ -30,6 +30,7 @@ var fame_t := 0.0
 
 func build(town_3d: Town3D) -> void:
 	town = town_3d
+	if Town.level != 0: return   # Lou's is in Port Mullet
 	o = Town3D.w3(RECT.position.x, RECT.position.y)
 	sz = Vector3(RECT.size.x * TS, 0, RECT.size.y * TS)
 	body = StaticBody3D.new(); add_child(body)
@@ -42,6 +43,7 @@ func build(town_3d: Town3D) -> void:
 
 ## Inside Lou's (in tile units), for the camera and the prompts.
 func inside(p: Vector2) -> bool:
+	if Town.level != 0: return false
 	return Rect2(Vector2(RECT.position) + Vector2(0.1, 0.1), Vector2(RECT.size) - Vector2(0.2, 0.2)).has_point(p)
 
 ## Where you stand to talk to Lou: in front of the counter, in tile units.
@@ -107,8 +109,11 @@ func _shell() -> void:
 	town._box(st, roof, Color("#a7a39a"), Vector2(1, seed))
 	_solid(roof)
 	town._quad(st, Vector3(x0 + T, CEIL - 0.01, z1 - T), Vector3(x1 - T, CEIL - 0.01, z1 - T), Vector3(x1 - T, CEIL - 0.01, z0 + T), Vector3(x0 + T, CEIL - 0.01, z0 + T), Color("#f2eee4"))
-	for bx in [AABB(Vector3(x0 - 0.05, H - 0.3, z0 - 0.05), Vector3(x1 - x0 + 0.1, 0.55, 0.3)), AABB(Vector3(x0 - 0.05, H - 0.3, z1 - 0.25), Vector3(x1 - x0 + 0.1, 0.55, 0.3)),
-			AABB(Vector3(x0 - 0.05, H - 0.3, z0), Vector3(0.3, 0.55, z1 - z0)), AABB(Vector3(x1 - 0.25, H - 0.3, z0), Vector3(0.3, 0.55, z1 - z0))]:
+	# (a little thicker than the walls, so its inner faces don't sit on the walls' and flicker, and the
+	# side pieces fit between the front and back ones instead of overlapping them)
+	var pt := T + 0.12
+	for bx in [AABB(Vector3(x0 - 0.05, H - 0.32, z0 - 0.05), Vector3(x1 - x0 + 0.1, 0.57, pt)), AABB(Vector3(x0 - 0.05, H - 0.32, z1 + 0.05 - pt), Vector3(x1 - x0 + 0.1, 0.57, pt)),
+			AABB(Vector3(x0 - 0.05, H - 0.32, z0 - 0.05 + pt), Vector3(pt, 0.57, z1 - z0 + 0.1 - 2.0 * pt)), AABB(Vector3(x1 + 0.05 - pt, H - 0.32, z0 - 0.05 + pt), Vector3(pt, 0.57, z1 - z0 + 0.1 - 2.0 * pt))]:
 		town._box(st, bx, red)
 	# a red-and-white striped awning over the front
 	for i in 16:
@@ -165,8 +170,15 @@ func _inside() -> void:
 				xx += w + 0.05; n += 1
 		town._box(st, AABB(Vector3(sx - 0.05, 0, z0), Vector3(0.05, 2.6, 0.5)), wood)
 		town._box(st, AABB(Vector3(sx + 3.2, 0, z0), Vector3(0.05, 2.6, 0.5)), wood)
-	# two aisles of tackle: low shelves, colourful packs on both sides
-	for ax in [x0 + 1.2, x1 - 2.6]:
+	# a wall unit of tackle against the south wall, east of the door, out of the way of the bait tank
+	var wu := AABB(Vector3(x1 - 4.7, 0, z1 - 0.75), Vector3(3.4, 1.5, 0.75))
+	town._box(st, wu, Color("#cfd4d6")); _solid(wu)
+	for k in 3:
+		for j in 6:
+			var c := Color(cols[(j + k * 2 + 1) % cols.size()])
+			town._box(st, AABB(Vector3(wu.position.x + 0.1 + j * 0.55, 0.25 + k * 0.42, wu.position.z - 0.12), Vector3(0.42, 0.3, 0.12)), c)
+	# an aisle of tackle on the west side: low shelves, colourful packs on both sides
+	for ax in [x0 + 1.2]:
 		var a := AABB(Vector3(ax, 0, z1 - 4.4), Vector3(1.4, 1.5, 3.4))
 		town._box(st, a, Color("#cfd4d6")); _solid(a)
 		for side in [-1, 1]:
@@ -192,10 +204,10 @@ func _inside() -> void:
 	town._box(st, AABB(Vector3((DOOR_X + 0.5) * TS - 0.8, 0.0, z1 - 1.0), Vector3(1.6, 0.075, 0.9)), Color("#5a4a3a"))
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.75
 	town._mesh_node(st, m)
-	# the wooden floor, with the ground shader's planks
+	# the wooden floor, with the ground shader's planks (only just above the ground, so shoes don't sink into it)
 	var fs := SurfaceTool.new(); fs.begin(Mesh.PRIMITIVE_TRIANGLES)
-	town._quad(fs, Vector3(x0, 0.065, z0), Vector3(x1, 0.065, z0), Vector3(x1, 0.065, z1), Vector3(x0, 0.065, z1), Color("#b07e52"), Rect2(0, 0, 1, 1), Vector2(11, 0))
-	town._quad(fs, Vector3((DOOR_X + 0.5) * TS - 0.85, 0.065, z1), Vector3((DOOR_X + 0.5) * TS + 0.85, 0.065, z1), Vector3((DOOR_X + 0.5) * TS + 0.85, 0.065, z1 + T), Vector3((DOOR_X + 0.5) * TS - 0.85, 0.065, z1 + T), Color("#b07e52"), Rect2(0, 0, 1, 1), Vector2(11, 0))
+	town._quad(fs, Vector3(x0, 0.02, z0), Vector3(x1, 0.02, z0), Vector3(x1, 0.02, z1), Vector3(x0, 0.02, z1), Color("#b07e52"), Rect2(0, 0, 1, 1), Vector2(11, 0))
+	town._quad(fs, Vector3((DOOR_X + 0.5) * TS - 0.85, 0.02, z1), Vector3((DOOR_X + 0.5) * TS + 0.85, 0.02, z1), Vector3((DOOR_X + 0.5) * TS + 0.85, 0.02, z1 + T), Vector3((DOOR_X + 0.5) * TS - 0.85, 0.02, z1 + T), Color("#b07e52"), Rect2(0, 0, 1, 1), Vector2(11, 0))
 	var gm := ShaderMaterial.new(); gm.shader = load("res://scripts/ground.gdshader")
 	town._mesh_node(fs, gm)
 	# the glass and water of the bait tank
@@ -226,7 +238,7 @@ func _inside() -> void:
 ## Lou: older, a white beard and a green apron, leaning on the counter.
 func _lou() -> void:
 	lou = Node3D.new(); add_child(lou)
-	lou.position = Vector3(o.x + sz.x / 2 - 1.0, 0.065, o.z + 2.55)
+	lou.position = Vector3(o.x + sz.x / 2 - 1.0, 0.02, o.z + 2.75)
 	# an older, stouter man: white hair and a full white beard, a khaki shirt under the green apron, the blue cap
 	var body := Figure.person({ "shirt": Color("#d8c9a6"), "pants": Color("#4a4f57"), "shoes": Color("#5a4632"), "hat": Color("#2b7ea6"),
 		"hair": Color("#e9e6de"), "brow": Color("#cfcbc2"), "beard": Color("#f2f0ea"), "apron": Color("#3f7d3a"), "girth": 1.5, "skin": Color("#d9a07a") })
@@ -235,8 +247,20 @@ func _lou() -> void:
 	lou_head_y = lou_head.position.y
 	# his hands rest on the counter
 	var arms: Array = body.get_meta("arms"); var elbows: Array = body.get_meta("elbows")
+	# (worked out so the palms land flat on the counter top, a hand's width in from its back edge)
+	var top_y := 1.06 + 0.03
+	var reach_z := o.z + 3.1 + 0.22
 	for i in 2:
-		arms[i].rotation = Vector3(0.55, 0, 0.2 * (-1 if i == 0 else 1)); elbows[i].rotation.x = 1.0
+		arms[i].rotation = Vector3(0, 0, 0.12 * (-1 if i == 0 else 1))
+		var sh: Vector3 = (arms[i] as Node3D).global_position
+		var f := reach_z - sh.z        # forward (Lou faces +Z), and up, from the shoulder
+		var u := top_y - sh.y
+		var a := Figure.UPPER; var b := Figure.FORE + 0.06
+		var d := clampf(sqrt(f * f + u * u), absf(a - b) + 0.01, a + b - 0.005)
+		var phi := atan2(f, -u)
+		var alpha := acos(clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0))
+		var bend := PI - acos(clampf((a * a + b * b - d * d) / (2.0 * a * b), -1.0, 1.0))
+		arms[i].rotation.x = phi - alpha; elbows[i].rotation.x = bend
 	var tag := Label3D.new(); tag.text = "Lou"; tag.font_size = 40; tag.pixel_size = 0.008; tag.outline_size = 8
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.position = Vector3(0, 2.2, 0); lou.add_child(tag)
 
@@ -331,6 +355,7 @@ func _fame() -> void:
 
 ## Lou watches you when you come in, and bobs a little.
 func update(dt: float, you: Vector3) -> void:
+	if lou == null: return
 	t += dt
 	fame_t -= dt
 	if fame_t <= 0.0: fame_t = 1.0; _fame()

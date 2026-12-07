@@ -25,6 +25,9 @@ static var decor: Array = []
 static var bridges: Array = []
 static var driveways: Array = []   # { r: Rect2, d: Vector2i toward the street, car: bool }
 static var built := false
+## Which town is built: 0 Port Mullet, 1 Ironwater (the coach takes you between them).
+static var level := 0
+const NAMES := ["Port Mullet", "Ironwater"]
 ## Water regions you can launch the kayak / the skiff from.
 static var launch_k: Array = [2, 9, 13, 14]
 static var launch_s: Array = [13, 14]
@@ -93,6 +96,20 @@ static func trees(pts: Array) -> void:
 static func bushes(pts: Array) -> void:
 	for p in pts: set_t(p[0], p[1], T.BUSH)
 
+## Builds town lv's map, if it isn't the one built already (the coach reloads the scene in the other town).
+static func ensure(lv: int) -> void:
+	if built and lv == level: return
+	built = false
+	level = lv
+	for a in [buildings, labels, signs, lamps, decor, bridges, driveways]: a.clear()
+	build()
+	# the things worked out once from the old town's map
+	MapView.tex = null; MapView._spots = []
+	Crafting.spots = []
+
+## Which town a fishing spot is in: Port Mullet's are 1 to 19, Ironwater's 20 to 29.
+static func spot_town(sid: int) -> int: return 0 if sid < 20 else 1
+
 static func build() -> void:
 	if built: return
 	built = true
@@ -100,6 +117,13 @@ static func build() -> void:
 	tile.resize(n); region.resize(n); zone.resize(n); floodable.resize(n); depth.resize(n)
 	tile.fill(T.GRASS); region.fill(0); zone.fill(0); floodable.fill(0); depth.fill(0)
 	launch_k = [2, 9, 13, 14]; launch_s = [13, 14]
+	if level == 1:
+		Ironwater.build()
+		_place_buyers()
+		_join_roads()
+		_build_driveways()
+		_build_depth()
+		return
 	# canal and banks
 	rect(0, 50, 111, 54, T.WATER, 2); rect(0, 49, 111, 49, T.WALK); rect(0, 55, 111, 55, T.WALK)
 	rect(12, 50, 13, 51, T.DOCK); rect(28, 50, 29, 51, T.DOCK); rect(80, 53, 81, 54, T.DOCK); rect(101, 53, 102, 54, T.DOCK)
@@ -408,10 +432,15 @@ static func in_bridge(x: int, y: int) -> bool:
 		if x >= b.x0 and x <= b.x1 and y >= b.y0 and y <= b.y1: return true
 	return false
 
-## The fish shack and fish market from the 2D game's buyers.json (Port Mullet's two buyers).
+## The 2D game's buyers' buildings (buyers.json): Port Mullet's fish shack and fish market, and
+## Ironwater's supper club and public market.
+const BUYERS := [
+	[{ "name": "Bonita's Fish Shack", "bld": [3, 157, 8, 3], "color": "#4fb3a8", "style": "shack" },
+		{ "name": "Seaside Fish Market", "bld": [24, 149, 14, 4], "color": "#f1d9a8", "style": "fishmkt" }],
+	[{ "name": "The Tailrace Supper Club", "bld": [73, 110, 7, 5], "color": "#7a3a2e", "style": "flat" },
+		{ "name": "Ironwater Public Market", "bld": [82, 110, 14, 6], "color": "#7a8a6a", "style": "flat" }]]
 static func _place_buyers() -> void:
-	for b in [{ "name": "Bonita's Fish Shack", "bld": [3, 157, 8, 3], "color": "#4fb3a8", "style": "shack" },
-			{ "name": "Seaside Fish Market", "bld": [24, 149, 14, 4], "color": "#f1d9a8", "style": "fishmkt" }]:
+	for b in BUYERS[level]:
 		var r: Array = b.bld
 		bld(r[0], r[1], r[2], r[3], b.color, b.style, String(b.name).to_upper())
 		set_t(r[0] + r[2] / 2, r[1] + r[3] - 1, T.DOOR)

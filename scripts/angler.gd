@@ -40,6 +40,7 @@ var crank: Node3D
 var knob: Node3D
 var bail: Node3D
 var flashlight: SpotLight3D
+var pool: SpotLight3D      # the flashlight's wide spill on the ground and water right in front of you
 # waders: the legs and boots change colour and a bib with braces goes on
 var leg_mats: Array[StandardMaterial3D] = []
 var shoe_mats: Array[StandardMaterial3D] = []
@@ -50,6 +51,10 @@ var bib: Node3D
 var speed := 0.0
 var running := false
 var seated := false
+var ride := ""          # "skate" or "bike" while you ride one of them
+var pedal := 0.0        # the bike's crank angle
+var grips: Array = []   # the bike's handlebar grips [left, right], where the hands go
+var push := 0.0         # the board: a kick along with the back foot, 1 down to 0
 var state := "idle"       # the fishing state, as in fishing.gd
 var cast_t := -1.0        # 0..1 through the cast after you let go
 var power := 0.0          # how far the cast is wound up
@@ -67,6 +72,12 @@ var hook_t := 0.0
 var breath := 0.0
 var left_ik := 0.0        # how much the left hand is following its IK target
 var _last_state := "idle"
+# the rod comes apart in two: broken down while you walk about, put back together to fish
+var fold := 0.0           # 0 put together, 1 in two pieces carried side by side
+var want_join := false    # set to put it together (you pressed cast); you walk off, it comes apart again
+var walk_for := 0.0       # how long you've been on the move, with the rod idle
+const FERRULE := -0.75    # where the top half plugs in, along the bottom half
+const BESIDE := 0.48      # the top half carried alongside: its end back by the butt
 const ROD_BLANK := "#1d3b53"
 const ROD_GRIP := "#b8875a"
 const ROD_SPOOL := "#c9a227"
@@ -200,10 +211,14 @@ func _ready() -> void:
 	_mesh(head, _loft([[0.152, 0.074, 0.001, 0.06, 0.0, 0.049], [0.134, 0.062, 0.001, 0.058, 0.0, 0.05], [0.126, 0.046, 0.001, 0.052, 0.0, 0.052]], 22, 2.15), red, Vector3.ZERO)
 	_mesh(head, _loft([[0.0, 0.08, 0.01, 0.012, 0.0, 0.0], [-0.05, 0.076, 0.012, 0.009, 0.0, 0.003], [-0.085, 0.056, 0.012, 0.006, 0.0, 0.006], [-0.1, 0.028, 0.01, 0.004, 0.0, 0.008]], 14, 2.2), _mat("#c8472f", 0.8), Vector3(0, 0.176, -0.085), Vector3(PI / 2 + 0.12, 0, 0))   # the bill
 	_mesh(head, _sph(0.01), red, Vector3(0, 0.262, 0.0))
-	flashlight = SpotLight3D.new(); flashlight.position = Vector3(0.0, 0.215, -0.13); flashlight.rotation.x = -0.3
+	flashlight = SpotLight3D.new(); flashlight.position = Vector3(0.0, 0.215, -0.13); flashlight.rotation.x = -0.42
 	flashlight.spot_range = 18.0; flashlight.spot_angle = 28.0; flashlight.spot_attenuation = 0.8
 	flashlight.light_color = Color(1.0, 0.95, 0.82); flashlight.light_energy = 0.0; flashlight.shadow_enabled = true
 	head.add_child(flashlight)
+	pool = SpotLight3D.new(); pool.position = Vector3(0.0, 1.75, -0.15); pool.rotation.x = -0.82
+	pool.spot_range = 9.0; pool.spot_angle = 38.0; pool.spot_attenuation = 0.7; pool.spot_angle_attenuation = 1.6
+	pool.light_color = flashlight.light_color; pool.light_energy = 0.0; pool.shadow_enabled = false
+	add_child(pool)
 	_mesh(head, _cyl(0.008, 0.01, 0.03), dark, Vector3(0.0, 0.2, -0.108), Vector3(PI / 2, 0, 0))               # the lamp on the cap
 	# the arms: a short sleeve over the shoulder, the upper arm, a forearm narrowing to the wrist, and a hand
 	for sx in [-1, 1]:
@@ -269,6 +284,21 @@ func _build_rod() -> void:
 		parent = seg; z = -lens[i]
 	tip = Node3D.new(); tip.position = Vector3(0, 0, -lens[2]); parent.add_child(tip)
 
+## Where the top half is: plugged into the ferrule (fold 0), or alongside the bottom half with its
+## end by the butt (fold 1). In between it slides along beside the bottom half, then lines up and pushes in.
+func _set_fold() -> void:
+	var seg := rod_segs[1]
+	var f := fold
+	var p := Vector3(0, 0, FERRULE)
+	if f > 0.3:
+		var u := _ease((f - 0.3) / 0.7)
+		p = Vector3(0.034, -0.004, lerpf(FERRULE - 0.06, BESIDE, u))
+	elif f > 0.0:
+		var v := f / 0.3
+		p = Vector3(0.034 * _ease(v), -0.004 * v, FERRULE - 0.06 * sin(v * PI * 0.5))
+	seg.position = p
+	if f > 0.0: seg.rotation.x = 0.0
+
 ## The rod in your hands looks like what it is: a shop rod is navy with cork grips; one you built shows its
 ## blank (honey fiberglass or black graphite), its grip (duct tape, cork or pool noodle) and its reel.
 func _rod_look() -> void:
@@ -310,6 +340,14 @@ func _to(n: Node3D, r: Vector3, k: float) -> void:
 
 ## Two-bone IK for an arm: aims the shoulder and bends the elbow so the hand reaches `target` (global),
 ## with the elbow pointing toward `pole` (a direction in the chest's space). Blends with the arm's FK pose by w.
+## Two-bone leg: the thigh and knee angles that put the ankle at foot (forward, up from the hip).
+func _leg_ik(foot: Vector2) -> Vector2:
+	var d := clampf(foot.length(), absf(THIGH - SHIN) + 0.01, THIGH + SHIN - 0.005)
+	var phi := atan2(foot.x, -foot.y)
+	var alpha := acos(clampf((THIGH * THIGH + d * d - SHIN * SHIN) / (2.0 * THIGH * d), -1.0, 1.0))
+	var knee := acos(clampf((THIGH * THIGH + SHIN * SHIN - d * d) / (2.0 * THIGH * SHIN), -1.0, 1.0))
+	return Vector2(phi + alpha, -(PI - knee))
+
 func _arm_ik(i: int, target: Vector3, pole: Vector3, w: float) -> void:
 	if w <= 0.001: return
 	var sh := shoulders[i]
@@ -351,9 +389,19 @@ func animate(dt: float) -> void:
 	var k := 1.0 - exp(-dt * (26.0 if cast_t >= 0 or hook_t > 0 else 6.0 if state == "power" else 12.0))
 	windup_t = windup_t + dt if state == "power" else 0.0
 	var amt := clampf(speed / 4.2, 0.0, 1.6)
-	var moving := speed > 0.1 and not seated
+	var moving := speed > 0.1 and not seated and ride == ""
 	if moving: walk_t += dt * speed * (2.0 if not running else 1.75)
 	else: walk_t = lerpf(walk_t, roundf(walk_t / PI) * PI, minf(1.0, dt * 8.0))
+	# the rod: together for fishing; take it apart after a little walking about
+	var busy := state != "idle" or cast_t >= 0.0
+	walk_for = walk_for + dt if moving and not busy else 0.0
+	if walk_for > 1.2: want_join = false
+	var join := busy or want_join
+	var was_fold := fold
+	fold = move_toward(fold, 0.0 if join else 1.0 if walk_for > 1.2 else fold, dt / 0.75)
+	_set_fold()
+	rod_root.visible = ride == ""    # strapped on your back while you ride
+	var folding := fold > 0.0 and fold < 1.0 and was_fold != fold
 	var p := walk_t
 	var swing := sin(p) * minf(amt, 1.0) * (0.55 if not running else 0.8)
 	var fishing := state != "idle" or cast_t >= 0
@@ -363,7 +411,24 @@ func animate(dt: float) -> void:
 	var twist := 0.0
 	var stance := 0.0     # how far you sink into a fighting stance
 	if fishing and not moving: stance = 0.25 if state in ["reel", "lift"] else 0.08
-	if not seated:
+	if ride == "bike":
+		# sat on the saddle, the feet going round on the pedals
+		for s in 2:
+			var a := pedal + (0.0 if s == 0 else PI)
+			var foot := Vector2(0.14 + sin(a) * 0.17, -(Rides.SADDLE - 0.3) + cos(a) * 0.17 + 0.07)   # forward, up from the hip
+			var lg := _leg_ik(foot)
+			_to(hips[s], Vector3(lg.x, 0, (0.05 if s == 1 else -0.05)), 1.0); _to(knees[s], Vector3(lg.y, 0, 0), 1.0)
+			_to(ankles[s], Vector3(-(lg.x + lg.y) * 0.7, 0, 0), 1.0)
+		pel_y = Rides.SADDLE
+		lean = -0.42
+	elif ride == "skate":
+		# side-on on the board, knees bent; the back foot kicks along now and then
+		var kick := sin(push * PI)
+		_to(hips[0], Vector3(0.18, 0, -0.2), k); _to(knees[0], Vector3(-0.45, 0, 0), k); _to(ankles[0], Vector3(0.2, 0, 0), k)
+		_to(hips[1], Vector3(0.18 - kick * 0.5, 0, 0.2 - kick * 0.15), k); _to(knees[1], Vector3(-0.45 - kick * 0.3, 0, 0), k); _to(ankles[1], Vector3(0.2, 0, 0), k)
+		pel_y = HIP_Y + 0.05 - kick * 0.06
+		lean = -0.1
+	elif not seated:
 		for s in 2:
 			var ph := p + (0.0 if s == 0 else PI)
 			var th := swing if s == 0 else -swing
@@ -382,14 +447,14 @@ func animate(dt: float) -> void:
 	# the hips roll and sway over the standing leg as you walk, and shift your weight slowly when you stand
 	var roll := 0.0
 	var sway := 0.0
-	if not seated:
+	if not seated and ride == "":
 		if moving:
 			roll = cos(p) * 0.045 * minf(amt, 1.0); sway = -cos(p) * 0.014 * minf(amt, 1.0)
 		else:
 			roll = sin(breath * 0.23) * 0.022; sway = -sin(breath * 0.23) * 0.012
 	pelvis.position.y = lerpf(pelvis.position.y, pel_y, k)
 	pelvis.position.x = lerpf(pelvis.position.x, sway, k)
-	_to(pelvis, Vector3(0, -twist * 0.6, roll), k)
+	_to(pelvis, Vector3(0, (-1.25 if ride == "skate" else -twist * 0.6), roll), k)
 	# --- the upper body and arms: start from the walk, then the rod work on top ---
 	# the spine leans back against the hips so the shoulders stay level, and the chest rises as you breathe
 	var br := sin(breath)
@@ -408,6 +473,12 @@ func animate(dt: float) -> void:
 	var ik_pole := Vector3(-0.6, -0.5, 0.6)
 	var crank_v := 0.0
 	var bail_open := false
+	if ride == "skate":
+		sp.y = 0.3; hd.y = 0.8     # the body side-on, the head turned to look where you're going
+		l_sh = Vector3(0.15, 0, -0.45); l_el = Vector3(0.35, 0, 0); r_sh = Vector3(0.15, 0, 0.45); r_el = Vector3(0.35, 0, 0)
+		hd.x = 0.1
+	elif ride == "bike":
+		sp.x = lean; hd.x = 0.45
 	if paddle != null:
 		# both hands on the paddle shaft, the elbows out
 		r_sh = Vector3(1.1 + paddle_s * 0.35, 0.2, 0.1); r_el = Vector3(0.5, 0, 0)
@@ -469,6 +540,7 @@ func animate(dt: float) -> void:
 	rod_root.rotation.y = lerpf(rod_root.rotation.y, rod_yaw, k)
 	var bend := clampf(rod_bend, 0.0, 1.3)
 	for i in rod_segs.size():
+		if i == 1 and fold > 0.0: continue
 		if i > 0: rod_segs[i].rotation.x = lerpf(rod_segs[i].rotation.x, -bend * (0.25 + 0.15 * i), minf(1.0, k * 1.5))
 	# the reel: the handle goes round when you reel, the bail flips open for the cast
 	crank_a += crank_v * dt
@@ -476,13 +548,23 @@ func animate(dt: float) -> void:
 	bail.rotation.x = lerpf(bail.rotation.x, -1.2 if bail_open else 0.0, k)
 	# the left hand: on the reel handle while fishing (or the rod butt for the cast), on the paddle shaft in the kayak
 	var want_ik := ik_w
-	if paddle != null:
+	if ride == "bike" and grips.size() == 2:
+		want_ik = 1.0
+		ik_target = (grips[0] as Node3D).global_position
+		_arm_ik(1, (grips[1] as Node3D).global_position, Vector3(1, -0.6, -0.4), 1.0)
+	elif ride == "skate":
+		want_ik = 0.0
+	elif paddle != null:
 		want_ik = 1.0
 		ik_target = paddle.global_transform * Vector3(-0.32, 0, 0)
 		_arm_ik(1, paddle.global_transform * Vector3(0.32, 0, 0), Vector3(1, -0.6, 0.6), 1.0)
+	elif folding:
+		# the left hand on the top half, sliding it out of or into the ferrule
+		want_ik = 1.0
+		ik_target = rod_segs[1].global_position + rod_segs[1].global_basis * Vector3(0, 0, -0.25)
 	elif state == "power" or (cast_t >= 0.0 and cast_t < 0.45):
 		ik_target = butt.global_position
 	else:
 		ik_target = knob.global_position
 	left_ik = move_toward(left_ik, want_ik, dt * 5.0)
-	_arm_ik(0, ik_target, ik_pole if paddle == null else Vector3(-1, -0.6, 0.6), left_ik)
+	_arm_ik(0, ik_target, Vector3(-1, -0.6, -0.4) if ride == "bike" else ik_pole if paddle == null else Vector3(-1, -0.6, 0.6), left_ik)

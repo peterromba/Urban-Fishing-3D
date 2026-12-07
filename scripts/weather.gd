@@ -43,7 +43,7 @@ static func wetness(day: int, h: float) -> float:
 
 ## Mist over the water around dawn, thicker the morning after a wet day.
 static func mist(day: int, h: float) -> float:
-	var m := smoothstep(4.6, 5.8, h) * (1.0 - smoothstep(7.3, 8.9, h))
+	var m := smoothstep(4.6, 5.8, h) * (1.0 - smoothstep(6.8, 8.2, h))
 	if m <= 0: return 0.0
 	var yk := kind(day - 1) if day > 1 else "sunny"
 	return m * (0.8 if yk == "rain" or yk == "storm" else 0.55)

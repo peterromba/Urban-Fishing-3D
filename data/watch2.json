@@ -1,0 +1,328 @@
+{
+ "exit": {
+  "20": [
+   40.5,
+   40.4
+  ],
+  "21": [
+   33.5,
+   57.4
+  ],
+  "22": [
+   40.5,
+   136.5
+  ],
+  "23": [
+   84.5,
+   92.4
+  ]
+ },
+ "zname": {
+  "20": "the dam",
+  "21": "the old woolen mill",
+  "22": "Calder Brewing",
+  "23": "Riverhawks Field"
+ },
+ "watchers": [
+  {
+   "id": "ranger",
+   "kind": "guard",
+   "zone": 20,
+   "path": [
+    [
+     39.2,
+     31.8
+    ],
+    [
+     42.6,
+     31.8
+    ],
+    [
+     42.6,
+     36.5
+    ],
+    [
+     39.2,
+     36.5
+    ]
+   ],
+   "speed": 1.1,
+   "hours": [
+    6,
+    21
+   ],
+   "home": [
+    85,
+    46.5
+   ],
+   "r": 7,
+   "rNight": 5,
+   "fov": 80,
+   "caught": "\"River authority. This whole wall is restricted, friend. The boil would take you over and nobody'd find you till Cairo.\"",
+   "who": "The dam ranger"
+  },
+  {
+   "id": "damcam1",
+   "kind": "cam",
+   "zone": 20,
+   "fixed": [
+    38.4,
+    31.4
+   ],
+   "sweep": [
+    0.2,
+    1.4
+   ],
+   "period": 9,
+   "r": 9,
+   "fov": 34,
+   "caught": "A speaker on the dam crackles: \"Person on the west wing wall, you are in a restricted area.\" The ranger walks you out.",
+   "who": "A dam camera"
+  },
+  {
+   "id": "damcam2",
+   "kind": "cam",
+   "zone": 20,
+   "fixed": [
+    73.6,
+    31.4
+   ],
+   "sweep": [
+    1.75,
+    2.95
+   ],
+   "period": 10,
+   "r": 9,
+   "fov": 34,
+   "caught": "A speaker on the dam crackles: \"Person on the east wing wall, you are in a restricted area.\" The ranger comes over the crest to walk you out.",
+   "who": "The night camera"
+  },
+  {
+   "id": "foreman",
+   "kind": "guard",
+   "zone": 21,
+   "path": [
+    [
+     27.5,
+     38.5
+    ],
+    [
+     36.5,
+     38.5
+    ],
+    [
+     27.5,
+     38.5
+    ],
+    [
+     27.5,
+     53.6
+    ],
+    [
+     37.5,
+     53.6
+    ],
+    [
+     37.5,
+     47.5
+    ],
+    [
+     27.5,
+     47.5
+    ]
+   ],
+   "speed": 1.3,
+   "hours": [
+    7,
+    17
+   ],
+   "home": [
+    20,
+    51.5
+   ],
+   "r": 6,
+   "fov": 80,
+   "disguise": "lanyard",
+   "dHours": [
+    7,
+    17
+   ],
+   "caught": "\"Demolition site. Hard hats only. And that's a fishing rod, not a hard hat.\"",
+   "who": "The demolition foreman"
+  },
+  {
+   "id": "watchman",
+   "kind": "dog",
+   "zone": 21,
+   "path": [
+    [
+     37.5,
+     53.6
+    ],
+    [
+     27.5,
+     53.6
+    ],
+    [
+     27.5,
+     38.5
+    ],
+    [
+     36.5,
+     38.5
+    ],
+    [
+     27.5,
+     38.5
+    ],
+    [
+     27.5,
+     47.5
+    ],
+    [
+     37.5,
+     47.5
+    ]
+   ],
+   "speed": 1.0,
+   "hours": [
+    21,
+    5
+   ],
+   "r": 5.5,
+   "fov": 90,
+   "caught": "The night watchman's flashlight finds you, then his beagle does. \"Mill's condemned, pal. So's that bucket.\"",
+   "who": "The mill watchman"
+  },
+  {
+   "id": "brewsec",
+   "kind": "guard",
+   "zone": 22,
+   "path": [
+    [
+     17,
+     137.5
+    ],
+    [
+     37.5,
+     137.5
+    ],
+    [
+     37.5,
+     153.6
+    ],
+    [
+     17,
+     153.6
+    ]
+   ],
+   "speed": 1.35,
+   "r": 6,
+   "rNight": 4.5,
+   "fov": 78,
+   "disguise": "lanyard",
+   "dHours": [
+    11,
+    19
+   ],
+   "caught": "\"Brewery security. The carp in that pond are on the tour, sir. They are not on the menu.\"",
+   "who": "Brewery security"
+  },
+  {
+   "id": "brewcam",
+   "kind": "cam",
+   "zone": 22,
+   "fixed": [
+    29.5,
+    136.4
+   ],
+   "sweep": [
+    0.3,
+    2.8
+   ],
+   "period": 11,
+   "r": 10,
+   "fov": 30,
+   "hours": [
+    19,
+    7
+   ],
+   "caught": "A speaker by the loading dock crackles: \"Taproom's closed. Pond's closed. Everything's closed.\" Security walks you out.",
+   "who": "The loading-dock camera"
+  },
+  {
+   "id": "grounds",
+   "kind": "cart",
+   "zone": 23,
+   "path": [
+    [
+     75,
+     69
+    ],
+    [
+     94,
+     69
+    ],
+    [
+     94,
+     83.5
+    ],
+    [
+     75,
+     83.5
+    ]
+   ],
+   "speed": 2.2,
+   "hours": [
+    7,
+    17
+   ],
+   "home": [
+    76,
+    88.5
+   ],
+   "r": 7,
+   "fov": 80,
+   "disguise": "polo",
+   "dHours": [
+    7,
+    17
+   ],
+   "caught": "\"Hey! HEY! That's the splash pool, not a stocked pond! Do you know what a home run ball costs?\"",
+   "who": "The head groundskeeper"
+  },
+  {
+   "id": "parksec",
+   "kind": "truck",
+   "zone": 23,
+   "path": [
+    [
+     75,
+     83.5
+    ],
+    [
+     94,
+     83.5
+    ],
+    [
+     94,
+     69
+    ],
+    [
+     75,
+     69
+    ]
+   ],
+   "speed": 2.0,
+   "hours": [
+    22,
+    6
+   ],
+   "r": 6.5,
+   "rNight": 5,
+   "fov": 70,
+   "caught": "\"Ballpark security. Game's over, buddy. Has been for hours.\"",
+   "who": "Ballpark security"
+  }
+ ]
+}

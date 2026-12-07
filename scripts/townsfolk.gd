@@ -8,7 +8,7 @@ extends Node3D
 
 const COUNT := 44
 const ANGLERS := 11
-const FISHED := [1, 2, 9, 13, 14]       # the public water: Maple Park Pond, the canals, the river, the bay
+const FISHED := [1, 2, 9, 13, 14, 20, 21, 22, 26]   # the public water: Maple Park Pond, the canals, the river, the bay; in Ironwater the reservoir, the tailwater, the river and Founders Park
 const NEAR := 46.0                      # tiles: people farther off than this aren't drawn
 const SHIRTS := ["#e2583e", "#2b7ea6", "#f2b134", "#5bb5a9", "#f4efe4", "#7a3b3b", "#9fd3c7", "#c9b6e4", "#3d4a52", "#f3a6a0", "#6d9a4a", "#e98a7b"]
 const PANTS := ["#4a5a6a", "#c9b48a", "#3d5a73", "#6b5a48", "#22313a"]
@@ -78,6 +78,14 @@ func setup() -> void:
 		add_child(w); walkers.append(w)
 		_place(w, false)
 	_place_anglers(rng)
+	# the regulars who give you tips, out every day: Walt in Ironwater, the old-timer and Rosa in Port Mullet
+	for r in Places.regulars():
+		var a := _make_angler(rng, r.at, r.d, r.look)
+		a.walt = true
+		if r.has("hours"): a.hours = r.hours
+		var bucket := CylinderMesh.new(); bucket.top_radius = 0.17; bucket.bottom_radius = 0.14; bucket.height = 0.42
+		Figure._m(a.root, bucket, Figure.mat(Color(r.bucket), 0.7), Vector3(0.45, 0.21, 0.25))
+		anglers.append(a)
 
 ## Put someone on a random bit of sidewalk or path: well away from you, unless anywhere is fine.
 func _place(w: Walker, hidden := true) -> void:
@@ -152,13 +160,14 @@ func _place_anglers(rng: RandomNumberGenerator) -> void:
 		per[c[2]] = int(per.get(c[2], 0)) + 1; taken.append(at)
 		anglers.append(_make_angler(rng, at, Vector2(c[1])))
 
-func _make_angler(rng: RandomNumberGenerator, at: Vector2, d: Vector2) -> Dictionary:
+func _make_angler(rng: RandomNumberGenerator, at: Vector2, d: Vector2, who := {}) -> Dictionary:
 	var root := Node3D.new(); add_child(root)
-	var o := look(rng)
-	if not o.has("hat") and rng.randf() < 0.6: o.hat = Color(SHIRTS[rng.randi() % SHIRTS.size()])
+	var o := look(rng) if who.is_empty() else who
+	if who.is_empty() and not o.has("hat") and rng.randf() < 0.6: o.hat = Color(SHIRTS[rng.randi() % SHIRTS.size()])
 	var body := Figure.person(o); root.add_child(body)
 	body.scale = Vector3.ONE * rng.randf_range(0.93, 1.05)
-	root.position = Town3D.w3(at.x, at.y, Town3D.top_h(floori(at.x), floori(at.y)))
+	var cx := floori(at.x); var cy := floori(at.y)
+	root.position = Town3D.w3(at.x, at.y, 0.05 if Town3D.is_deck(cx, cy) else Town3D.top_h(cx, cy))   # a pier or bridge deck, not the water's bottom
 	root.rotation.y = atan2(-d.x, -d.y)       # the figure faces -Z; turn it to face the water
 	# both hands out in front on the rod
 	var arms: Array = body.get_meta("arms"); var elbows: Array = body.get_meta("elbows")
@@ -224,10 +233,11 @@ func update(dt: float) -> void:
 			for k in 4: w.dog_legs[k].rotation.x = sin(w.phase * 1.4 + k * PI) * (0.5 if w.moving else 0.0)
 			w.dog_tail.rotation.z = sin(t * 9.0 + w.owl * 10.0) * 0.5
 	for a in anglers:
-		var on := _fishing_now(a, h)
+		var on: bool = (Places.in_hours(a.hours, h) if a.has("hours") else true) if a.has("walt") else _fishing_now(a, h)
 		var near: bool = (a.at as Vector2).distance_to(pp) < NEAR
 		# they pack up and turn up while you're away
-		if (a.at as Vector2).distance_to(pp) > 12.0 or not a.has("on"): a.on = on
+		# (the locals with set hours keep to them, so they are there whenever you can talk to them)
+		if a.has("hours") or (a.at as Vector2).distance_to(pp) > 12.0 or not a.has("on"): a.on = on
 		var show: bool = a.on and near
 		(a.root as Node3D).visible = show; (a.float as Node3D).visible = show; (a.line as MeshInstance3D).visible = show
 		if not show: continue
