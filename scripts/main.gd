@@ -11,6 +11,7 @@ var boats: Boats
 var drain: Drain
 var weather: Weather
 var traffic: Traffic
+var folk: Townsfolk
 var harbor: Harbor
 var wet_t := 0.0
 var wet := 0.0       # how wet the streets are (Weather.wetness), checked twice a second
@@ -60,6 +61,7 @@ func _ready() -> void:
 	var busy := func() -> bool: return hud.shop.visible or hud.card_open() or hud.map.visible or title != null
 	traffic = Traffic.new(); traffic.player = player; traffic.fishing = fishing; traffic.busy = busy; add_child(traffic); traffic.setup()
 	traffic.hit_player.connect(_knocked_down)
+	folk = Townsfolk.new(); folk.player = player; add_child(folk); folk.setup()
 	harbor = Harbor.new(); harbor.player = player; harbor.fishing = fishing; harbor.busy = busy; add_child(harbor); harbor.setup(boats)
 	harbor.hit_player.connect(_capsized)
 	if Game.S.has("x"):
@@ -498,13 +500,14 @@ func _process(dt: float) -> void:
 	if title != null:
 		# the town carries on behind the title: water, cars, boats and the weather
 		weather.update(dt, title.cam.global_position if title.cam else player.global_position, player.global_position, false)
-		boats.update(); traffic.update(dt); harbor.update(dt); lous.update(dt, player.global_position)
+		boats.update(); traffic.update(dt); folk.update(dt); harbor.update(dt); lous.update(dt, player.global_position)
 		return
 	var cam := get_viewport().get_camera_3d()
 	weather.update(dt, cam.global_position if cam else player.global_position, player.global_position, lous.inside(player.tile_pos()) or Drain.inside(player.tile_pos()))
 	var f := fishing
 	boats.update()
 	traffic.update(dt)
+	folk.update(dt)
 	harbor.update(dt)
 	drain.update()
 	parts.update(dt)
