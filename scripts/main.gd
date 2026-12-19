@@ -71,6 +71,7 @@ func _ready() -> void:
 	if Game.S.has("x"):
 		# carry on where you left off
 		player.set_tile_pos(Vector2(Game.S.x, Game.S.y)); player.face = Game.S.face; player.yaw = -player.face + PI / 2 + PI
+	Touch.main = self
 	Game.new_day.connect(_on_new_day)
 	dose_note = int(float(Game.S.dose) / 2.0)
 	if Game.cur_order() == null: Game.new_order()

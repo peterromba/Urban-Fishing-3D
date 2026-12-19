@@ -123,13 +123,13 @@ func _unhandled_input(e: InputEvent) -> void:
 
 # ---------- drawing ----------
 func _label(text: String, size: int, col := Color("#1d3b4f"), parent: Control = null) -> Label:
-	var l := Label.new(); l.text = text; l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", col)
+	var l := Label.new(); l.text = Touch.k(text); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	(parent if parent else body).add_child(l)
 	return l
 
 func _button(text: String, on: Callable, enabled := true, hot := false, parent: Control = null) -> Button:
-	var b := Button.new(); b.text = text; b.disabled = not enabled; b.focus_mode = Control.FOCUS_ALL
+	var b := Button.new(); b.text = Touch.k(text); b.disabled = not enabled; b.focus_mode = Control.FOCUS_ALL
 	b.add_theme_font_size_override("font_size", 18)
 	var n := StyleBoxFlat.new(); n.bg_color = Color("#e2583e") if hot else Color("#2b7ea6"); n.set_corner_radius_all(8); n.set_content_margin_all(8)
 	var h := n.duplicate(); h.bg_color = n.bg_color.lightened(0.15)

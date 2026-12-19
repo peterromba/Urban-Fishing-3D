@@ -115,6 +115,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP: dist = maxf(3.0, dist - 0.8)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: dist = minf(22.0, dist + 0.8)
 
+## A finger dragged on the right of a touch screen turns the camera, like the mouse.
+func touch_look(rel: Vector2) -> void:
+	yaw -= rel.x * 0.006 * Settings.mouse_k()
+	pitch = clampf(pitch - rel.y * 0.005 * Settings.mouse_k() * Settings.invert_k(), -1.25, 0.15)
+
 ## Camera lock: while you walk (or paddle) forward the camera swings round behind you, faster the
 ## harder you push, so you can get about without the mouse. Walking sideways or backward leaves it be.
 func _follow_cam(dt: float) -> void:

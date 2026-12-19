@@ -156,7 +156,7 @@ func show_catch(c: Dictionary) -> void:
 	if c.release: lines.append("[Enter] Let it go")
 	elif Game.cooler_full(): lines.append("Your cooler's full.  [Enter] Let it go")
 	else: lines.append("[Enter] Into the cooler (%d/%d)    [Backspace] Let it go" % [Game.S.cooler.size() + 1, Game.S.cooler_cap])
-	card_body.text = "\n".join(lines)
+	card_body.text = Touch.k("\n".join(lines))
 	(card.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color("#d9a521") if c.legend else Color("#2b7ea6")
 	card.visible = true
 
@@ -165,7 +165,7 @@ func close_card() -> void: card.visible = false
 static func _lb(w: float) -> String: return ("%.2f" % w) if w < 3 else ("%.1f" % w)
 
 func say(text: String, secs := 3.5) -> void:
-	msg.text = text; msg_t = secs
+	msg.text = Touch.k(text); msg_t = secs
 
 func toggle_help() -> void: help.visible = not help.visible; journal.visible = false
 ## J: the fish you've caught, J again: the Gazette, again: Lou's Wall of Fame, again: closed.
@@ -175,14 +175,14 @@ func toggle_journal() -> void:
 	elif journal_page < 2: journal_page += 1
 	else: journal.visible = false; return
 	if journal_page == 2:
-		journal_text.text = "\n".join(Story.fame_lines() + ["\n[J] close"])
+		journal_text.text = Touch.k("\n".join(Story.fame_lines() + ["\n[J] close"]))
 		return
 	if journal_page == 1:
 		var g := ["THE PORT MULLET GAZETTE\n"]
 		for n in Game.S.news.slice(0, 12): g.append("Day %d   %s" % [int(n.day), n.text])
 		if Game.S.news.is_empty(): g.append("Nothing newsworthy yet. Give it time.")
 		g.append("\n[J] Lou's Wall of Fame")
-		journal_text.text = "\n".join(g)
+		journal_text.text = Touch.k("\n".join(g))
 		return
 	var lines := ["Journal  ·  %d caught, worth %s\n" % [Game.S.caught, Game.money(Game.S.worth)]]
 	var names: Array = Game.S.journal.keys(); names.sort()
@@ -191,7 +191,7 @@ func toggle_journal() -> void:
 		lines.append("%s%s   ×%d   best %s lb" % ["★ " if j.legend else "", n, j.n, _lb(j.w)])
 	if names.is_empty(): lines.append("Nothing yet. Go catch something!")
 	lines.append("\n[J] the Gazette")
-	journal_text.text = "\n".join(lines)
+	journal_text.text = Touch.k("\n".join(lines))
 
 func _process(dt: float) -> void:
 	msg_t -= dt
@@ -218,6 +218,7 @@ func _process(dt: float) -> void:
 		"bite": prompt.text = "STRIKE! [F]"
 		"reel": prompt.text = "[Hold F] Reel, keep the needle in the green    [A][D] Steer the fish back to the middle"
 		"lift": prompt.text = "LIFT IT OUT! [F]"
+	prompt.text = Touch.k(prompt.text)
 	if card.visible or shop.visible: prompt.text = ""
 	# the story and Lou's order, top right
 	var gl := []
@@ -231,6 +232,8 @@ func _process(dt: float) -> void:
 	if o != null and Town.level == 0: gl.append("Lou's order: done ✓" if Game.S.order.done else "Lou wants: %s (%d/%d)" % [o.s, mini(Game.order_matches().size(), int(o.count)), int(o.count)])
 	goals.text = "\n".join(gl)
 	goals.visible = not help.visible and not journal.visible
+	# keep clear of a phone's notch or camera hole
+	top.position.x = 18 + Touch.inset_l; goals.offset_right = -18 - Touch.inset_r
 	meter.queue_redraw()
 
 ## The fight panel, as in the 2D game: what the fish is doing, then three gauges. TENSION (keep the needle

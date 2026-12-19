@@ -28,6 +28,9 @@ var defaults := {}   # action -> [physical keycodes] as the game sets them up
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for a in REBIND: defaults[a[0]] = _keys_of(a[0])
+	if OS.has_feature("mobile"):
+		# a phone: start on the fast settings, and turn the camera a little quicker for a thumb
+		v.quality = 0; v.scale = 75; v.fov = 65
 	var cf := ConfigFile.new()
 	if cf.load(PATH) == OK:
 		for k in v: v[k] = cf.get_value("settings", k, v[k])
@@ -47,7 +50,7 @@ func set_value(k: String, x: Variant) -> void:
 ## Puts every setting into effect. The window is only moved and resized when that's what changed.
 func apply(window := false) -> void:
 	var w := get_window()
-	if window:
+	if window and not OS.has_feature("mobile") and not "touch" in OS.get_cmdline_user_args():
 		if v.fullscreen:
 			w.mode = Window.MODE_FULLSCREEN
 		else:
