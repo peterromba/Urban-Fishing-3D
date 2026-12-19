@@ -69,6 +69,6 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.15;
 	// see a little into the shallows, hardly at all into deep water
-	ALPHA = mix(0.38, 0.8, smoothstep(0.0, 0.8, d)) + fres * 0.08
+	ALPHA = mix(0.38, 0.8, smoothstep(0.0, 0.8, d)) + fres * 0.08;
 	ALPHA = min(1.0, ALPHA + lk * 0.4);
 }

@@ -40,6 +40,8 @@ func _run() -> void:
 		await _gear_test(); get_tree().quit(); return
 	if "map" in OS.get_cmdline_user_args():
 		await _map_test(); get_tree().quit(); return
+	if "phone" in OS.get_cmdline_user_args():
+		await _phone_test(); get_tree().quit(); return
 	if "ponds" in OS.get_cmdline_user_args():
 		Game.S.bait_tip = true; Game.S.sneak_lesson = true; main.hud.shop.close()
 		var nat := 0
@@ -1021,3 +1023,82 @@ func _fold_test() -> void:
 		pl.yaw = -pl.face + PI / 2 + PI + 1.9
 		if i in [1, 3]: await _shot("fold-3-joining-%d" % i)
 	await _wait(20); print("fold after joining ", a.fold); await _shot("fold-4-together")
+
+# ---------- touch controls (run with `-- <dir> phone touch` and --resolution 2400x1080) ----------
+func _touch(i: int, at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new(); e.index = i; e.position = at; e.pressed = down
+	Input.parse_input_event(e)
+
+func _drag(i: int, at: Vector2, rel: Vector2) -> void:
+	var e := InputEventScreenDrag.new(); e.index = i; e.position = at; e.relative = rel
+	Input.parse_input_event(e)
+
+## A canvas point (what the touch layer lays out in) as a window point (what a finger reports).
+func _win(p: Vector2) -> Vector2: return get_viewport().get_final_transform() * p
+
+func _tap(canvas_p: Vector2) -> void:
+	_touch(5, _win(canvas_p), true); await _wait(3); _touch(5, _win(canvas_p), false); await _wait(3)
+
+func _phone_test() -> void:
+	var S := Game.S
+	S.bait_tip = true; S.sneak_lesson = true; S.min = 10 * 60.0
+	main.hud.shop.close(); main.guards.process_mode = Node.PROCESS_MODE_DISABLED
+	await _wait(10)
+	var vs := get_viewport().get_visible_rect().size
+	print("touch on ", Touch.on, " canvas ", vs, " window ", get_window().size)
+	await _shot("phone-1-start")
+	# the thumbstick: thumb down on the left, push up
+	var p0: Vector2 = main.player.tile_pos()
+	var at := Vector2(170, vs.y - 150)
+	_touch(0, _win(at), true); await _wait(2)
+	for k in 6: _drag(0, _win(at + Vector2(0, -12 * (k + 1))), Vector2(0, -12) * 1.875); await _wait(1)
+	await _wait(40)
+	print("walked ", snappedf(main.player.tile_pos().distance_to(p0), 0.01), " tiles, run ", Input.is_action_pressed("run"))
+	await _shot("phone-2-walk")
+	_touch(0, _win(at), false); await _wait(5)
+	# at Maple Park Pond's edge now: the big button casts, the bar, then again to let fly
+	var big := Vector2(vs.x - 130, vs.y - 128)
+	print("near water ", main.fishing.near_water())
+	await _tap(big); await _wait(40)
+	print("after tap: ", main.fishing.state)
+	await _shot("phone-3-power")
+	await _tap(big); await _wait(90)
+	print("after second tap: ", main.fishing.state)
+	await _shot("phone-4-wait")
+	for k in 600:
+		if main.fishing.state == "bite": break
+		await _wait(1)
+	if main.fishing.state == "bite":
+		_touch(6, _win(big), true); await _wait(60)
+		print("holding: ", main.fishing.state)
+		await _shot("phone-4b-fight")
+		_touch(6, _win(big), false); await _wait(3)
+	main.fishing.cancel(); await _wait(5)
+	# look: a finger dragged on the right
+	var y0: float = main.player.yaw
+	var lp := Vector2(vs.x * 0.7, vs.y * 0.5)
+	_touch(1, _win(lp), true)
+	for k in 5: _drag(1, _win(lp + Vector2(-20 * (k + 1), 0)), Vector2(-20, 0) * 1.875); await _wait(1)
+	_touch(1, _win(lp), false)
+	print("looked: yaw moved ", snappedf(main.player.yaw - y0, 0.01))
+	# the catch card, then Keep
+	var fish := { "n": "Bluegill", "w": 0.6, "value": 4, "spot": 1, "legend": false, "junk": false, "release": false, "note": "", "mutant": false, "record": true, "pull": 1.0, "fish": {} }
+	main._on_landed(fish); await _wait(10)
+	await _shot("phone-5-card")
+	await _tap(big)
+	print("kept: card open ", main.hud.card_open(), " cooler ", S.cooler.size())
+	main.hud.shop.open(); await _wait(10); await _shot("phone-6-shop")
+	main.hud.shop.close(); await _wait(5)
+	await _tap(Vector2(vs.x / 2 - 171, 34))   # Menu
+	await _wait(5); print("menu open ", main.menu.visible)
+	await _shot("phone-7-menu")
+	main.menu._go("controls"); await _wait(5); await _shot("phone-8-controls")
+	main.menu._go("settings"); await _wait(5); await _shot("phone-9-settings")
+	main.menu.close(); await _wait(5)
+	await _tap(Vector2(vs.x / 2 - 57, 34))   # Map
+	await _wait(10); print("map open ", main.hud.map.visible)
+	await _shot("phone-10-map")
+	await _tap(Vector2(vs.x - 80, 160)); await _wait(5)   # +
+	await _shot("phone-11-map-zoomed")
+	await _tap(Vector2(vs.x - 80, 90))   # Close map
+	print("map closed ", not main.hud.map.visible)

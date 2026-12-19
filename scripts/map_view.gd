@@ -203,6 +203,6 @@ func _draw() -> void:
 	# the title and the keys
 	draw_rect(Rect2(0, 0, size.x, 44), Color("#0f1c24", 0.95))
 	_text(Town.NAMES[Town.level].to_upper() + "  ·  %s, day %d" % [Game.clock_text(), int(Game.S.day)], Vector2(20, 30), 20, Color("#ffe3a3"), false)
-	var help := "Scroll or + / − to zoom · drag or WASD to move · M to close"
+	var help := Touch.k("Scroll or + / − to zoom · drag or WASD to move · M to close")
 	var hw := font.get_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 	draw_string(font, Vector2(size.x - hw - 20, 29), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#cfd8dc"))

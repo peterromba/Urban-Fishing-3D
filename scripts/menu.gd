@@ -105,10 +105,13 @@ func _show(p: String, reset := true) -> void:
 	for c in body.get_children(): body.remove_child(c); c.queue_free()
 	scroll.scroll_vertical = 0
 	note.text = "Esc or B to go back" if not stack.is_empty() or in_title else "Esc or Start to carry on"
+	if Touch.on: note.text = "Drag to scroll"
 	match p:
 		"pause": _pause_page()
 		"settings": _settings_page()
-		"controls": _controls_page()
+		"controls": _touch_page() if Touch.on else _controls_page()
+	# no Esc on a phone: a Back button at the bottom of every page but the pause page
+	if Touch.on and (p != "pause" or in_title): _button(body, "Back", true, back)
 	if waiting_for == "":
 		var first := _first_focus(body)
 		if first: _focus.call_deferred(first)
@@ -152,6 +155,24 @@ func _pause_page() -> void:
 func _settings_page() -> void:
 	head.text = "Settings"
 	var S: Dictionary = Settings.v
+	if not Touch.on: _display_settings(S)
+	_heading("Graphics")
+	_choice("Quality", ["Low (fastest)", "Medium", "High"], int(S.quality), func(i): Settings.set_value("quality", i))
+	_slider("Resolution scale", 50, 100, 5, int(S.scale), "%d%%", func(x): Settings.set_value("scale", int(x)))
+	if Touch.on: _choice("Frame rate cap", ["30", "60", "120", "144", "No cap"], int(S.fps), func(i): Settings.set_value("fps", i))
+	_heading("Sound")
+	_slider("Master volume", 0, 10, 1, int(S.master), "%d", func(x): Settings.set_value("master", int(x)))
+	_slider("Effects", 0, 10, 1, int(S.sfx), "%d", func(x): Settings.set_value("sfx", int(x)))
+	_slider("Ambience", 0, 10, 1, int(S.ambience), "%d", func(x): Settings.set_value("ambience", int(x)))
+	_heading("Camera")
+	_slider("Touch look speed" if Touch.on else "Mouse sensitivity", 1, 30, 1, int(S.sens), "%d", func(x): Settings.set_value("sens", int(x)))
+	if not Touch.on: _slider("Controller look speed", 1, 30, 1, int(S.pad_sens), "%d", func(x): Settings.set_value("pad_sens", int(x)))
+	_toggle("Invert look up and down", S.invert, func(on): Settings.set_value("invert", on))
+	_slider("Field of view", 50, 90, 1, int(S.fov), "%d°", func(x): Settings.set_value("fov", int(x)))
+	_label(body, "Settings are saved as you change them, and a new game keeps them.", 14, Color(PAPER, 0.6))
+
+## Window, size, vsync and the frame cap: only on a computer.
+func _display_settings(S: Dictionary) -> void:
 	_heading("Display")
 	_choice("Window", ["Windowed", "Full screen"], 1 if S.fullscreen else 0, func(i): Settings.set_value("fullscreen", i == 1); _show(page, false))
 	var sizes := []
@@ -160,19 +181,22 @@ func _settings_page() -> void:
 	if S.fullscreen: sz.disabled = true; sz.tooltip_text = "Switch to Windowed to change the size"
 	_toggle("VSync", S.vsync, func(on): Settings.set_value("vsync", on))
 	_choice("Frame rate cap", ["30", "60", "120", "144", "No cap"], int(S.fps), func(i): Settings.set_value("fps", i))
-	_heading("Graphics")
-	_choice("Quality", ["Low (fastest)", "Medium", "High"], int(S.quality), func(i): Settings.set_value("quality", i))
-	_slider("Resolution scale", 50, 100, 5, int(S.scale), "%d%%", func(x): Settings.set_value("scale", int(x)))
-	_heading("Sound")
-	_slider("Master volume", 0, 10, 1, int(S.master), "%d", func(x): Settings.set_value("master", int(x)))
-	_slider("Effects", 0, 10, 1, int(S.sfx), "%d", func(x): Settings.set_value("sfx", int(x)))
-	_slider("Ambience", 0, 10, 1, int(S.ambience), "%d", func(x): Settings.set_value("ambience", int(x)))
-	_heading("Camera")
-	_slider("Mouse sensitivity", 1, 30, 1, int(S.sens), "%d", func(x): Settings.set_value("sens", int(x)))
-	_slider("Controller look speed", 1, 30, 1, int(S.pad_sens), "%d", func(x): Settings.set_value("pad_sens", int(x)))
-	_toggle("Invert look up and down", S.invert, func(on): Settings.set_value("invert", on))
-	_slider("Field of view", 50, 90, 1, int(S.fov), "%d°", func(x): Settings.set_value("fov", int(x)))
-	_label(body, "Settings are saved as you change them, and a new game keeps them.", 14, Color(PAPER, 0.6))
+
+## The Controls page on a phone or tablet.
+func _touch_page() -> void:
+	head.text = "Controls"
+	_heading("Touch")
+	for f in [["Left thumb", "Walk. Push all the way to run. While fishing it moves the cast marker, twitches the lure and pulls against the fish."],
+			["Right side", "Drag to look around. Pinch with two fingers to zoom."],
+			["Big yellow button", "Cast, strike, hold to reel, lift the fish out. It also talks, opens shops and picks things up: it says what it will do."],
+			["Reel in / Bait", "Reel your line in while fishing; switch bait when you're not."],
+			["Boat · Ride", "Launch or land your boat; get on or off your bike or skateboard. They show up once you own one."],
+			["Keep · Let go", "On the catch card."],
+			["Menu · Map · Journal · Cam", "Along the top. Journal again for the Gazette and the Wall of Fame. Cam makes the camera follow behind you."],
+			["Back button", "Closes what's open, or pauses."]]:
+		_pair(f[0], f[1])
+	_heading("Tips")
+	var t := _label(body, TIPS, 16, Color(PAPER, 0.85)); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _controls_page() -> void:
 	head.text = "Controls"
