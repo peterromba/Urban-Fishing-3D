@@ -232,6 +232,8 @@ func _process(dt: float) -> void:
 	if o != null and Town.level == 0: gl.append("Lou's order: done ✓" if Game.S.order.done else "Lou wants: %s (%d/%d)" % [o.s, mini(Game.order_matches().size(), int(o.count)), int(o.count)])
 	goals.text = "\n".join(gl)
 	goals.visible = not help.visible and not journal.visible
+	# keep clear of a phone's notch or camera hole
+	top.position.x = 18 + Touch.inset_l; goals.offset_right = -18 - Touch.inset_r
 	meter.queue_redraw()
 
 ## The fight panel, as in the 2D game: what the fish is doing, then three gauges. TENSION (keep the needle

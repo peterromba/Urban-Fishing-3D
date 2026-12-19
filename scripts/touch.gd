@@ -23,6 +23,8 @@ var looks := {}                # finger index -> last position, for fingers turn
 var pinch_d := 0.0
 var held := {}                 # finger index -> the action its button is holding down
 var buttons: Array = []        # this frame's buttons: [centre, radius or size, label, action, style]
+var inset_l := 0.0             # how far in from the left and right edges to keep clear of a notch or camera hole
+var inset_r := 0.0
 
 func _ready() -> void:
 	on = wanted()
@@ -36,6 +38,16 @@ func _ready() -> void:
 		# a tablet (closer to 4:3) has the room to stay as it is
 		var ws := Vector2(DisplayServer.screen_get_size()) if OS.has_feature("mobile") else Vector2(get_window().size)
 		if maxf(ws.x, ws.y) / maxf(minf(ws.x, ws.y), 1.0) > 1.7: get_window().content_scale_factor = 1.25
+
+## A phone's notch, camera hole or rounded corners, as canvas units in from the left and right edges.
+func safe_insets() -> void:
+	if not OS.has_feature("mobile"): return
+	var safe := DisplayServer.get_display_safe_area()
+	var scr := DisplayServer.screen_get_size()
+	var k := pad.get_viewport().get_final_transform().get_scale().x
+	if k <= 0.0 or safe.size.x <= 0: return
+	inset_l = float(safe.position.x) / k
+	inset_r = float(scr.x - safe.end.x) / k
 
 ## Touch controls on phones and tablets, or when asked for on the command line.
 static func wanted() -> bool:
@@ -55,6 +67,7 @@ func _process(_dt: float) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var m := _mode()
 	visible = m != "off"
+	safe_insets()
 	if m == "off" or m == "map": _let_go_all(m == "off")
 	_layout(m)
 	_apply_stick()
@@ -64,6 +77,7 @@ func _layout(m: String) -> void:
 	buttons = []
 	if m == "off": return
 	var vs := pad.get_viewport_rect().size
+	vs.x -= inset_r
 	if m == "map":
 		# the map has its own title bar along the top: close and zoom go down the right
 		buttons.append([Vector2(vs.x - 80, 90), Vector2(124, 48), "Close map", "map", "bar"])
@@ -75,7 +89,7 @@ func _layout(m: String) -> void:
 		# the top row (not over the catch card, which reaches the top of a phone screen)
 		var names := [["Menu", "pause"], ["Map", "map"], ["Journal", "journal"], ["Cam", "camlock"]]
 		var bw := 104.0; var gap := 10.0
-		var x0 := vs.x / 2 - (names.size() * bw + (names.size() - 1) * gap) / 2 + bw / 2
+		var x0 := (vs.x + inset_l) / 2 - (names.size() * bw + (names.size() - 1) * gap) / 2 + bw / 2
 		for i in names.size():
 			buttons.append([Vector2(x0 + i * (bw + gap), 34), Vector2(bw, 44), names[i][0], names[i][1], "bar"])
 	if m == "card":
@@ -198,7 +212,7 @@ func _paint() -> void:
 	var font := ThemeDB.fallback_font
 	var vs := pad.get_viewport_rect().size
 	if _mode() == "play":
-		var at := stick_at if stick_id >= 0 else Vector2(150, vs.y - 140)
+		var at := stick_at if stick_id >= 0 else Vector2(150 + inset_l, vs.y - 140)
 		var a := 0.55 if stick_id >= 0 else 0.22
 		pad.draw_circle(at, STICK_R, Color(0, 0, 0, a * 0.5))
 		pad.draw_arc(at, STICK_R, 0, TAU, 48, Color(1, 1, 1, a), 3.0, true)
