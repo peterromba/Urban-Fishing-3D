@@ -2353,5 +2353,290 @@
     "note": "A carp nobody can remember being small. The plaque on the bench says the park was founded in 1851. Some say the carp was too."
    }
   ]
+ },
+ "30": {
+  "name": "The Main Interceptor",
+  "access": "Under Port Mullet, through the drain-access hatch by the storm drain. Nights only: the city flushes the tunnels at 6 AM.",
+  "fish": [
+   {
+    "n": "American Eel",
+    "w": [
+     1,
+     6
+    ],
+    "pp": 6,
+    "pull": 0.65,
+    "r": 20
+   },
+   {
+    "n": "Albino Catfish",
+    "w": [
+     3,
+     14
+    ],
+    "pp": 6,
+    "pull": 0.6,
+    "r": 16,
+    "note": "Pink eyes, no color, no manners. It has never seen the sun and didn't like your flashlight either."
+   },
+   {
+    "n": "Blind Cave Carp",
+    "w": [
+     4,
+     18
+    ],
+    "pp": 4,
+    "pull": 0.55,
+    "r": 14,
+    "note": "No eyes at all. It found your bait by smell, and your bait smells."
+   },
+   {
+    "n": "Two-Headed Catfish",
+    "w": [
+     5,
+     22
+    ],
+    "pp": 8,
+    "pull": 0.72,
+    "r": 7,
+    "mutant": true,
+    "note": "The heads disagree about everything, including which way to swim."
+   },
+   {
+    "n": "Sewer Rat",
+    "w": [
+     0.5,
+     1.2
+    ],
+    "flat": 0,
+    "pull": 0.35,
+    "r": 6,
+    "release": true,
+    "rep": 1,
+    "note": "It was holding the line, not biting it. Respect."
+   },
+   {
+    "n": "Sewer Gator",
+    "w": [
+     4,
+     9
+    ],
+    "flat": 0,
+    "pull": 0.75,
+    "r": 3,
+    "release": true,
+    "rep": 3,
+    "note": "Somebody flushed him in 2009. He's doing fine. You let him go, very carefully."
+   },
+   {
+    "n": "Single Sneaker",
+    "w": [
+     1,
+     1.6
+    ],
+    "flat": 2,
+    "pull": 0.15,
+    "r": 9,
+    "junk": true,
+    "note": "Left foot. There is never a right foot."
+   },
+   {
+    "n": "Rubber Duck",
+    "w": [
+     0.1,
+     0.2
+    ],
+    "flat": 1,
+    "pull": 0.05,
+    "r": 7,
+    "junk": true,
+    "note": "It squeaks. Sadly."
+   },
+   {
+    "n": "Somebody's Car Keys",
+    "w": [
+     0.2,
+     0.3
+    ],
+    "flat": 15,
+    "pull": 0.1,
+    "r": 5,
+    "junk": true,
+    "note": "Somebody at the grocery store is having a terrible day."
+   },
+   {
+    "n": "Gold Tooth",
+    "w": [
+     0.01,
+     0.02
+    ],
+    "flat": 60,
+    "pull": 0.05,
+    "r": 2,
+    "junk": true,
+    "note": "Lou knows a guy."
+   }
+  ]
+ },
+ "31": {
+  "name": "The Glow Pool",
+  "access": "Deep in the storm drains, where the mutants breed. Bring a Geiger counter.",
+  "fish": [
+   {
+    "n": "Glowing Bass",
+    "w": [
+     3,
+     10
+    ],
+    "pp": 25,
+    "pull": 0.6,
+    "r": 18,
+    "glow": true,
+    "mutant": true,
+    "note": "It hums."
+   },
+   {
+    "n": "Three-Eyed Tilapia",
+    "w": [
+     2,
+     8
+    ],
+    "pp": 12,
+    "pull": 0.45,
+    "r": 18,
+    "glow": true,
+    "mutant": true,
+    "note": "The third eye follows you around the room."
+   },
+   {
+    "n": "Glow-in-the-Dark Shrimp",
+    "w": [
+     0.1,
+     0.3
+    ],
+    "flat": 18,
+    "pull": 0.1,
+    "r": 12,
+    "glow": true,
+    "mutant": true,
+    "note": "Reads 40 on the Geiger counter. Lou keeps it in a coffee can, far from the other coffee can."
+   },
+   {
+    "n": "Neon Snakehead",
+    "w": [
+     4,
+     14
+    ],
+    "pp": 15,
+    "pull": 0.78,
+    "r": 10,
+    "glow": true,
+    "mutant": true,
+    "note": "Snakeheads were bad enough before they lit up."
+   },
+   {
+    "n": "Radioactive Crappie",
+    "w": [
+     0.5,
+     2.5
+    ],
+    "pp": 20,
+    "pull": 0.3,
+    "r": 14,
+    "glow": true,
+    "mutant": true,
+    "note": "It ticks louder than your Geiger counter."
+   },
+   {
+    "n": "Tri-County Hard Hat",
+    "w": [
+     1,
+     1.2
+    ],
+    "flat": 6,
+    "pull": 0.15,
+    "r": 5,
+    "junk": true,
+    "note": "It says SAFETY FIRST. Somebody didn't."
+   }
+  ]
+ },
+ "32": {
+  "name": "The King's Cistern",
+  "access": "The old overflow cistern at the far end of the drains. Something big lives in it. Catch three mutants in one night and it comes up to feed.",
+  "fish": [
+   {
+    "n": "Blind Cave Carp",
+    "w": [
+     6,
+     22
+    ],
+    "pp": 4,
+    "pull": 0.6,
+    "r": 14,
+    "note": "No eyes at all. It found your bait by smell, and your bait smells."
+   },
+   {
+    "n": "Albino Catfish",
+    "w": [
+     5,
+     18
+    ],
+    "pp": 6,
+    "pull": 0.62,
+    "r": 14,
+    "note": "Pink eyes, no color, no manners. It has never seen the sun and didn't like your flashlight either."
+   },
+   {
+    "n": "Two-Headed Catfish",
+    "w": [
+     8,
+     25
+    ],
+    "pp": 8,
+    "pull": 0.75,
+    "r": 10,
+    "mutant": true,
+    "note": "The heads disagree about everything, including which way to swim."
+   },
+   {
+    "n": "Cistern Sturgeon",
+    "w": [
+     15,
+     45
+    ],
+    "pp": 7,
+    "pull": 0.82,
+    "r": 6,
+    "note": "Armoured like a storm door. Older than the cistern, maybe."
+   },
+   {
+    "n": "Wedding Ring",
+    "w": [
+     0.02,
+     0.05
+    ],
+    "flat": 120,
+    "pull": 0.05,
+    "r": 2,
+    "junk": true,
+    "note": "Engraved: 'FOREVER, BARB.' Lou knows a guy."
+   },
+   {
+    "n": "The Drain King",
+    "w": [
+     140,
+     210
+    ],
+    "flat": 3000,
+    "pull": 1,
+    "r": 60,
+    "legend": true,
+    "mutant": true,
+    "glow": true,
+    "boss": true,
+    "note": "Two hundred pounds of pale, glowing catfish with a rusted grate stuck on its head like a crown. Sewer crews have been calling in sick about it since 1987."
+   }
+  ]
  }
 }

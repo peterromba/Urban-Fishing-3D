@@ -11,7 +11,8 @@ signal landed(c: Dictionary)
 signal message(text: String)
 
 const SHCOUNT := { 1: 5, 7: 7, 2: 16, 3: 6, 4: 4, 5: 5, 6: 6, 9: 12, 10: 6, 11: 6, 12: 7, 13: 10, 14: 24, 15: 18, 16: 6, 17: 5,
-	20: 24, 21: 14, 22: 34, 23: 5, 24: 6, 25: 4, 26: 5 }   # 20 to 26 are Ironwater's
+	20: 24, 21: 14, 22: 34, 23: 5, 24: 6, 25: 4, 26: 5,   # 20 to 26 are Ironwater's
+	30: 16, 31: 9, 32: 6 }   # and 30 to 32 the storm drains' (drains.gd)
 const BAND := [0.22, 0.82]
 const MINR := 1.2
 const MAXR := 5.6        # how far the garage-sale rod casts, in tiles
@@ -224,6 +225,7 @@ func pick_fish(reg: int, ok: Callable) -> Variant:
 	for f in Game.spots[reg].fish:
 		if f.has("t") and not (band in f.t): continue
 		if f.get("alien", false): continue
+		if f.get("boss", false) and not Drains.king_awake(): continue   # the Drain King comes up only when he's woken
 		if ok.call(f): lst.append(f)
 	if lst.is_empty(): return null
 	var ws := []
@@ -238,13 +240,13 @@ func pick_fish(reg: int, ok: Callable) -> Variant:
 	return lst[-1]
 
 # ---------- shadows ----------
-func spawn_shadow(reg: int) -> void:
+func spawn_shadow(reg: int, forced = null) -> void:
 	var tiles: Array = regtiles.get(reg, [])
 	if tiles.is_empty(): return
 	var has_legend := false
 	for s in shadows:
 		if s.reg == reg and s.fish.get("legend", false) and not s.leaving: has_legend = true
-	var f = pick_fish(reg, func(x): return not x.get("junk", false) and not (has_legend and x.get("legend", false)))
+	var f = forced if forced != null else pick_fish(reg, func(x): return not x.get("junk", false) and not (has_legend and x.get("legend", false)))
 	if f == null: return
 	var cand: Array = tiles
 	if f.has("near") or f.get("bridge", false):
@@ -258,6 +260,17 @@ func spawn_shadow(reg: int) -> void:
 		"hover": 0.0, "taps": 0, "faked": false }
 	_make_shadow_node(s)
 	shadows.append(s)
+
+## Brings one particular fish into a water right now (the Drain King, woken up): one of the others swims off
+## to make room for it.
+func summon(reg: int, name: String) -> void:
+	if shadows.any(func(s): return s.reg == reg and s.fish.n == name and not s.leaving): return
+	for f in Game.spots.get(reg, {}).get("fish", []):
+		if f.n != name: continue
+		for s in shadows:
+			if s.reg == reg and not s.leaving and not s.hooked and not is_same(s, target): s.leaving = true; break
+		spawn_shadow(reg, f)
+		return
 
 func shadow_goal(s: Dictionary) -> void:
 	var tiles: Array = regtiles[s.reg]
@@ -937,6 +950,10 @@ func _make_shadow_node(s: Dictionary) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = shadow_mesh
 	var m: StandardMaterial3D = (legend_mat if s.fish.get("legend", false) else shadow_mat).duplicate()
+	if s.fish.get("glow", false):
+		# the mutants that glow show up as a green shape in the water, even in the dark
+		m.albedo_color = Color(0.75, 1.0, 0.35); m.emission_enabled = true; m.emission = Color(0.8, 1.0, 0.35)
+		m.emission_energy_multiplier = 4.0 if s.fish.get("boss", false) else 2.6
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)

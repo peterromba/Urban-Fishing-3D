@@ -30,6 +30,10 @@ var flood: MeshInstance3D       # the king tide over Low Street; main.gd raises 
 
 func build() -> void:
 	Town.ensure(int(Game.S.get("level", 0)))
+	if Drains.on():
+		# the storm drains: just the floors and the water here; drains.gd adds the walls, roof and lights
+		_ground(); _water(); _collision(); _lamp_stub()
+		return
 	_ground()
 	_water()
 	_outskirts()
@@ -95,9 +99,11 @@ func _ground() -> void:
 		for x in Town.MW:
 			if natural[Town.idx(x, y)]: _natural_tile(st, x, y); continue
 			var t := Town.t_at(x, y)
+			if t == T.BLD and Drains.on() and not Drains.pillar(x, y): continue     # solid rock down in the drains
 			var h := top_h(x, y)
 			var wet := is_water(t) or is_deck(x, y)
 			var c: Color = Color("#6b6544").darkened(minf(0.45, Town.depth[Town.idx(x, y)] * 0.05)) if wet else Color(COL.get(t, "#7fb069"))
+			if Drains.on() and not wet: c = _jit(Color("#6e6f68"), x, y, 0.03)     # old wet concrete down in the drains
 			var k := 10 if wet else ground_kind(t)
 			_quad(st, w3(x, y, h), w3(x + 1, y, h), w3(x + 1, y + 1, h), w3(x, y + 1, h), c, Rect2(0, 0, 1, 1), Vector2(k, 0))
 			# step faces down to lower neighbours: curbs, banks, storm drain walls
@@ -375,6 +381,9 @@ func _water() -> void:
 			if not (is_water(t) or is_deck(x, y)): continue
 			# COLOR.r: how deep (0 at the bank), COLOR.g: which water (0 plain, 0.33 warm outflow, 0.66 storm drain, 1 offshore)
 			var kind := 0.33 if t == T.WARM else 0.66 if t == T.SWATER else 1.0 if t == T.DEEP else 0.0
+			# COLOR.b: the storm drains' Glow Pool lights up from below, and the King's Cistern a little
+			var reg := Town.region[Town.idx(x, y)]
+			var glow := 1.0 if Drains.on() and reg == Drains.GLOW else 0.3 if Drains.on() and reg == Drains.CISTERN else 0.0
 			var vs := []
 			for c in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 				# depth at the corner: the shallowest of the tiles touching it, so it fades at every bank
@@ -387,7 +396,7 @@ func _water() -> void:
 					tx = clampi(tx, 0, Town.MW - 1); ty = clampi(ty, 0, Town.MH - 1)
 					if is_water(Town.t_at(tx, ty)) or is_deck(tx, ty): dd = maxi(1, Town.depth[Town.idx(tx, ty)])
 					dmin = mini(dmin, dd)
-				vs.append([w3(x + c.x, y + c.y, WL), Color(dmin / 9.0, kind, 0)])
+				vs.append([w3(x + c.x, y + c.y, WL), Color(dmin / 9.0, kind, glow)])
 			st.set_normal(Vector3.UP)
 			for k in [0, 1, 2, 0, 2, 3]:
 				st.set_color(vs[k][1]); st.add_vertex(vs[k][0])
@@ -1053,3 +1062,8 @@ func update_night(dk: float, near: Vector3) -> void:
 		if i < lst.size():
 			o.position = w3(lst[i].x, lst[i].y, 4.3)
 			o.light_energy = on * 3.0
+
+## Down in the storm drains there are no street lamps or buildings, but update_night still sets them.
+func _lamp_stub() -> void:
+	lamp_mat = StandardMaterial3D.new()
+	bld_mat = ShaderMaterial.new()

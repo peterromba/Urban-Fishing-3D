@@ -111,7 +111,7 @@ var hold_clock := false   # the title screen stops the clock while it's up
 
 func _process(dt: float) -> void:
 	if hold_clock: return
-	S.min += dt * MINUTES_PER_SECOND
+	S.min += dt * MINUTES_PER_SECOND * (Drains.CLOCK if Drains.on() else 1.0)
 	if S.min >= 1440.0 * S.day:
 		S.day += 1
 		_day_news()

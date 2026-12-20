@@ -118,6 +118,7 @@ func _action_label(f: Fishing, pl: Player) -> String:
 	if p.begins_with("[F] Cast"): return "Cast"
 	if p.begins_with("[F] Pick up"): return "Pick up"
 	if p.begins_with("[F] Fish the manhole"): return "Fish"
+	if p.begins_with("[F] Climb"): return "Climb"
 	if p.begins_with("[F] Bus stop"): return "Bus"
 	if p.begins_with("[F] Riverview"): return "Rest"
 	if p.begins_with("[F]"): return "Go in" if (p.contains("counter") or p.contains("Outfitters")) else "Use"

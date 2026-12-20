@@ -1,13 +1,14 @@
 shader_type spatial;
 // The town's water: shallow-to-deep colour (COLOR.r is how far from the bank), small moving waves,
 // glints and a soft fresnel. COLOR.g picks the water: 0 plain, 0.33 the power station's warm outflow,
-// 0.66 the storm drain, 1 offshore.
+// 0.66 the storm drain, 1 offshore. COLOR.b makes it glow green (the storm drains' Glow Pool).
 render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
 
 uniform float night = 0.0;
 uniform float rain = 0.0;   // raindrop rings on the surface
 uniform float lamp = 0.0;   // your flashlight, 0..1: a pool of light on the water in front of you
 uniform vec3 lamp_at = vec3(0.0);
+uniform float pulse = 1.0;  // the storm drains' Glow Pool breathing (COLOR.b is how much a tile glows)
 varying vec3 wpos;
 varying vec4 vcol;
 
@@ -65,6 +66,13 @@ void fragment() {
 	float lk = lamp * (1.0 - smoothstep(0.5, 2.8, distance(wpos.xz, lamp_at.xz)));
 	ALBEDO = mix(ALBEDO, shallow * 0.8, lk * 0.6);
 	EMISSION = vec3(1.0, 0.95, 0.82) * lk * (0.015 + 0.08 * h0 * h0);
+	if (vcol.b > 0.01) {
+		// glowing water: green light from underneath, brightest in the deep middle, with shifting blotches
+		float blot = 0.6 + 0.4 * sin(wpos.x * 0.7 + TIME * 0.6) * sin(wpos.z * 0.6 - TIME * 0.45);
+		vec3 g = vec3(0.25, 1.0, 0.35) * vcol.b * pulse * blot * (0.25 + 0.75 * smoothstep(0.0, 0.6, d));
+		ALBEDO = mix(ALBEDO, vec3(0.1, 0.35, 0.12), vcol.b * 0.6);
+		EMISSION += g * 0.5;
+	}
 	ROUGHNESS = 0.3;
 	METALLIC = 0.0;
 	SPECULAR = 0.15;

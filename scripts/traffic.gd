@@ -89,6 +89,7 @@ func is_shut_in(q: Vector2) -> bool:
 	return Town.inb(x, y) and shut_in[Town.idx(x, y)] == 1 and Town.t_at(x, y) == Town.T.ROAD
 
 func setup() -> void:
+	if Drains.on(): return   # no cars in the storm drains
 	_find_shut_in()
 	head_mat = _glow("#fff4d6", 1.2)
 	tail_mat = _glow("#c4241c", 0.3)
@@ -195,6 +196,7 @@ func _spawn(c: Car, hidden := true) -> void:
 		return
 
 func update(dt: float) -> void:
+	if Drains.on(): return
 	dt = minf(dt, 0.05)
 	for i in cars.size():
 		var c: Car = cars[i]

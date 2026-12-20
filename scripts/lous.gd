@@ -315,17 +315,18 @@ func _fame() -> void:
 		var l := Label3D.new(); l.text = s; l.font_size = size; l.pixel_size = px; l.modulate = col; l.outline_size = 0
 		l.position = pos; l.rotation.y = rot; l.width = wide / px; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; fame.add_child(l)
-	# the plaques: two rows of eight along the east wall, facing into the shop
+	# the plaques: two rows along the east wall, facing into the shop
 	var wx := x1 - 0.02
 	var za := z0 + 0.5
 	var zb := z1 - 0.5
-	var cw := (zb - za) / 8.0
+	var per := ceili(Story.ACH.size() / 2.0)   # two rows
+	var cw := (zb - za) / per
 	text.call("LOU'S WALL OF FAME", 44, Color("#7a4a2a"), Vector3(wx - 0.03, 3.38, (za + zb) / 2), -PI / 2, 0.006, 6.0)
 	for i in Story.ACH.size():
 		var a: Array = Story.ACH[i]
 		var got: bool = Game.S.ach.has(a[0])
-		var zc := za + cw * (i % 8 + 0.5)
-		var yc := 2.85 - (i / 8) * 0.78
+		var zc := za + cw * (i % per + 0.5)
+		var yc := 2.85 - (i / per) * 0.78
 		box.call(Vector3(0.04, 0.62, cw - 0.12), Color("#5a3a22"), Vector3(wx - 0.02, yc, zc))
 		box.call(Vector3(0.02, 0.46, cw - 0.26), Color("#d4a84a") if got else Color("#3b3f44"), Vector3(wx - 0.05, yc, zc), 0.25 if got else 0.0)
 		text.call(a[1].to_upper(), 22, Color("#3a2410") if got else Color("#8b9096"), Vector3(wx - 0.065, yc + 0.08, zc), -PI / 2, 0.0045, cw - 0.3)

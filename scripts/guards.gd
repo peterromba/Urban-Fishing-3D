@@ -34,6 +34,7 @@ var gates := {}        # "hoa" / "park" -> { leaves: [Node3D, Node3D], shape: Co
 var park_sign: Label3D
 
 func setup() -> void:
+	if Drains.on(): return   # nobody guards the storm drains (the 6 AM flush does that)
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(["res://data/watch.json", "res://data/watch2.json"][Town.level]))
 	for k in d.exit: exits[int(k)] = Vector2(d.exit[k][0], d.exit[k][1])
 	for k in d.zname: znames[int(k)] = d.zname[k]
@@ -127,6 +128,7 @@ static func park_open() -> bool:
 var clock := 0.0
 
 func update(dt: float) -> void:
+	if Drains.on(): return
 	clock += dt
 	var pp := player.tile_pos()
 	if Town.level != 0: plane_t = 30.0; hoa_t = 20.0   # no jets or residents' cars in Ironwater
