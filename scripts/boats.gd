@@ -50,7 +50,7 @@ func update() -> void:
 	var pk := parked()
 	for k in ["kayak", "skiff"]:
 		var n := parked_k if k == "kayak" else parked_s
-		var show: bool = Game.S.gear.has(k) and pk.has(k) and not (Game.S.boat and Game.S.boat_kind == k)
+		var show: bool = Game.S.gear.has(k) and pk.has(k) and not (Game.S.boat and Game.S.boat_kind == k) and not Drains.on()
 		n.visible = show
 		if not show: continue
 		var v: Array = pk[k]

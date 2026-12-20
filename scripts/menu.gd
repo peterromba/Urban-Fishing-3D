@@ -27,7 +27,7 @@ const FIXED := [
 ]
 const PAD := [["A / right trigger", "Cast, strike, reel"], ["B", "Reel in"], ["X", "Switch bait"], ["Y", "Launch or land your boat"],
 	["Back", "Journal"], ["RB", "Map"], ["Right stick click", "Camera lock"], ["Left stick click", "Run"]]
-const TIPS := "Guards: stay out of their yellow cones. Bushes hide you, and a polo, lanyard or suit from Lou's gets you past some of them by day. Fishing in front of them gives you away.\nThe storm drain grate under the office park needs a flashlight and waders from Lou's.\nThe game saves by itself: when a fish goes in the cooler, when you buy or sell, every 30 seconds and when you quit."
+const TIPS := "Guards: stay out of their yellow cones. Bushes hide you, and a polo, lanyard or suit from Lou's gets you past some of them by day. Fishing in front of them gives you away.\nThe storm drain grate under the office park needs a flashlight and waders from Lou's.\nThe steel hatch in front of the storm drain goes down into the tunnels under town, 9 PM to 5 AM, with a pry bar too. A Geiger counter finds the mutants down there.\nThe game saves by itself: when a fish goes in the cooler, when you buy or sell, every 30 seconds and when you quit."
 
 var main: Node            # main.gd, for saving and quitting
 var in_title := false     # opened from the title screen: no pause, no Quit to title

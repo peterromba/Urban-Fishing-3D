@@ -5,7 +5,8 @@ extends Node
 var streams := {}
 var pool: Array[AudioStreamPlayer] = []
 var last_played := {}
-var amb := {}          # "day", "night", "gulls" -> AudioStreamPlayer
+var amb := {}
+var under := false     # down in the storm drains: no birds, no gulls, no rain (drains.gd has its own drips)          # "day", "night", "gulls" -> AudioStreamPlayer
 var reel: AudioStreamPlayer
 var motor: AudioStreamPlayer   # the skiff's outboard, louder and higher the faster you go
 
@@ -60,6 +61,9 @@ func play_later(name: String, delay: float, db := 0.0) -> void:
 func _process(dt: float) -> void:
 	var dk := Game.darkness() / 0.62
 	var r: float = Game.wx.rain
+	if under:
+		for p in amb.values(): _fade(p, -80.0, dt * 4.0)
+		return
 	_fade(amb.day, lerpf(-14.0, -60.0, dk) - r * 10.0, dt)
 	_fade(amb.night, lerpf(-60.0, -14.0, dk) - r * 8.0, dt)
 	_fade(amb.gulls, lerpf(-22.0, -60.0, maxf(dk, r)), dt)

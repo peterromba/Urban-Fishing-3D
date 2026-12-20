@@ -25,9 +25,10 @@ static var decor: Array = []
 static var bridges: Array = []
 static var driveways: Array = []   # { r: Rect2, d: Vector2i toward the street, car: bool }
 static var built := false
-## Which town is built: 0 Port Mullet, 1 Ironwater (the coach takes you between them).
+## Which town is built: 0 Port Mullet, 1 Ironwater (the coach takes you between them), 2 the storm
+## drains under Port Mullet (the bonus level, drains.gd).
 static var level := 0
-const NAMES := ["Port Mullet", "Ironwater"]
+const NAMES := ["Port Mullet", "Ironwater", "The Storm Drains"]
 ## Water regions you can launch the kayak / the skiff from.
 static var launch_k: Array = [2, 9, 13, 14]
 static var launch_s: Array = [13, 14]
@@ -107,8 +108,8 @@ static func ensure(lv: int) -> void:
 	MapView.tex = null; MapView._spots = []
 	Crafting.spots = []
 
-## Which town a fishing spot is in: Port Mullet's are 1 to 19, Ironwater's 20 to 29.
-static func spot_town(sid: int) -> int: return 0 if sid < 20 else 1
+## Which town a fishing spot is in: Port Mullet's are 1 to 19, Ironwater's 20 to 29, the storm drains' 30 up.
+static func spot_town(sid: int) -> int: return 0 if sid < 20 else 1 if sid < 30 else 2
 
 static func build() -> void:
 	if built: return
@@ -122,6 +123,10 @@ static func build() -> void:
 		_place_buyers()
 		_join_roads()
 		_build_driveways()
+		_build_depth()
+		return
+	if level == 2:
+		Drains.build_map()
 		_build_depth()
 		return
 	# canal and banks

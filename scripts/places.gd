@@ -23,7 +23,7 @@ const WALT := Vector2(46.9, 45.55)        # Walt, on his bucket at the end of th
 const OLDTIMER := Vector2(37.4, 49.4)    # the old-timer, on the bank of Mullet Canal by the bridge
 const ROSA := Vector2(34.4, 165.6)       # Rosa Delgado, at the end of the Municipal Pier
 
-static func stops() -> Array: return STOPS[Town.level]
+static func stops() -> Array: return STOPS[Town.level] if Town.level < STOPS.size() else []
 
 ## The regulars who fish the same spot every day and give you tips: where, which way the water is, and how they look.
 static func regulars() -> Array:

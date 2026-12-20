@@ -447,6 +447,8 @@ const ACH := [
 	["rich", "High Roller", "Hold $2,500 in cash."],
 	["act1", "Lou's Is Saved", "Finish Act I: Lou's note."],
 	["act2", "The Real Deal", "Finish Act II: Trent Marlowe."],
+	["drains", "Midnight Shift", "Climb down into the storm drains."],
+	["king", "Long Live the King", "Land the Drain King."],
 ]
 
 static func ach_ok(id: String) -> bool:
@@ -468,6 +470,8 @@ static func ach_ok(id: String) -> bool:
 		"rich": return int(Game.S.cash) >= 2500
 		"act1": return Game.S.saga.finished
 		"act2": return Game.S.act2.finished
+		"drains": return Game.S.get("drains_seen", false)
+		"king": return Game.S.journal.has(Drains.KING)
 	return false
 
 ## Hands out any plaques just earned ($50 and 3 rep each, as in the 2D game) and pops each one up.

@@ -118,7 +118,7 @@ static func build_spots() -> void:
 				if not cands.has(r): cands[r] = []
 				cands[r].append(Vector2i(x, y))
 	var seen := {}
-	for s in (SPOTS if Town.level == 0 else SPOTS2):
+	for s in (SPOTS if Town.level == 0 else SPOTS2 if Town.level == 1 else []):
 		var r: int = s[0]
 		var k: int = seen.get(r, 0); seen[r] = k + 1   # a second spot on the same water goes elsewhere on the bank
 		if not cands.has(r): continue

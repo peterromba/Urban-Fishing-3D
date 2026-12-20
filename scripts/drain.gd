@@ -61,7 +61,33 @@ func build(town_3d: Town3D) -> void:
 	gate_body = StaticBody3D.new(); add_child(gate_body)
 	var gs := CollisionShape3D.new(); var gb := BoxShape3D.new(); gb.size = Vector3(TS, 4.0, 0.4)
 	gs.shape = gb; gs.position = Town3D.w3(gx + 0.5, y0 + 0.1, 1.0); gate_body.add_child(gs)
+	_hatch()
 	update()
+
+## The way down to the storm drains (the bonus level, drains.gd): a big square steel hatch on the apron,
+## painted round in hazard stripes, with the city's stencil on it.
+func _hatch() -> void:
+	var at := Town3D.w3(Drains.HATCH.x, Drains.HATCH.y, 0.04)
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color("#4d5154"); steel.metallic = 0.7; steel.roughness = 0.45
+	var lid := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.25, 0.05, 1.25); lid.mesh = bm; lid.material_override = steel
+	lid.position = at + Vector3(0, 0.025, 0); add_child(lid)
+	# the diamond plate's ridges
+	var ridge := StandardMaterial3D.new(); ridge.albedo_color = Color("#6a6f72"); ridge.metallic = 0.8; ridge.roughness = 0.35
+	for i in 5:
+		for j in 5:
+			var r := MeshInstance3D.new(); var rm := BoxMesh.new(); rm.size = Vector3(0.12, 0.015, 0.03); r.mesh = rm; r.material_override = ridge
+			r.position = at + Vector3(-0.44 + i * 0.22, 0.055, -0.44 + j * 0.22); r.rotation.y = PI / 4 if (i + j) % 2 == 0 else -PI / 4; add_child(r)
+	# hazard stripes round it
+	var img := Image.create(16, 2, false, Image.FORMAT_RGB8)
+	for x in 16: for y in 2: img.set_pixel(x, y, Color("#f2c230") if (x / 4) % 2 == 0 else Color("#1d1f21"))
+	var hz := StandardMaterial3D.new(); hz.albedo_texture = ImageTexture.create_from_image(img); hz.roughness = 0.8
+	hz.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	for k in 4:
+		var e := MeshInstance3D.new(); var em := BoxMesh.new(); em.size = Vector3(1.65, 0.02, 0.2); e.mesh = em; e.material_override = hz
+		var dirv := Vector3.FORWARD.rotated(Vector3.UP, k * PI / 2)
+		e.position = at + dirv * 0.72 + Vector3(0, 0.01, 0); e.rotation.y = k * PI / 2; add_child(e)
+	var l := Label3D.new(); l.text = "DRAIN ACCESS\nPMSD"; l.font_size = 40; l.pixel_size = 0.0055; l.modulate = Color("#e8dcb0")
+	l.position = at + Vector3(0, 0.06, 0); l.rotation.x = -PI / 2; l.rotation.y = PI; l.outline_size = 0; add_child(l)
 
 ## Opens the grate (swung back against the wall inside) once you have a flashlight and waders.
 func update() -> void:

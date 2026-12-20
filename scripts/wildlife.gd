@@ -20,6 +20,7 @@ var rings: Array = []
 var t := 0.0
 
 func setup() -> void:
+	if Drains.on(): return   # no ducks or herons in the storm drains
 	var rng := RandomNumberGenerator.new(); rng.seed = 7071 + Town.level
 	# the natural water, by region
 	var by_reg := {}
@@ -113,6 +114,7 @@ static func _jumper(len: float, col: Color) -> Node3D:
 
 # ---------- every frame ----------
 func update(dt: float) -> void:
+	if Drains.on(): return
 	dt = minf(dt, 0.05)
 	t += dt
 	if player == null: return

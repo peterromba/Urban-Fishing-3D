@@ -12,6 +12,13 @@ func _ready() -> void:
 	if args.size() > 0: out = args[0]
 	DirAccess.make_dir_recursive_absolute(out)
 	if "iw" in args: Game.S.level = 1; Game.S.x = 25.5; Game.S.y = 172.5; Game.S.face = PI / 2
+	if "drains" in args:
+		Game.S.level = 2; Game.S.x = Drains.START.x; Game.S.y = Drains.START.y; Game.S.face = PI / 2
+		for g in ["flashlight", "waders", "prybar", "geiger"]: Game.S.gear[g] = true
+	if "enter" in args and int(Game.S.get("enter_step", 0)) == 0:
+		Game.S.min = 22 * 60.0; Game.S.x = Drains.HATCH.x; Game.S.y = Drains.HATCH.y - 0.6; Game.S.face = PI / 2
+		for g in ["flashlight", "waders", "prybar", "geiger"]: Game.S.gear[g] = true
+		Game.S.cooler = [{ "n": "Bluegill", "w": 0.5, "value": 2, "spot": 1, "legend": false, "junk": false, "day": 1, "tm": 0 }]
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	_run.call_deferred()
@@ -33,7 +40,13 @@ func _view(p: Vector2, face: float, yaw_off := 0.0, pitch := -0.42, dist := 9.0)
 func _run() -> void:
 	await _wait(10)
 	main.hud.help.visible = false
-	Game.S.min = 10 * 60.0
+	if not "enter" in OS.get_cmdline_user_args(): Game.S.min = 10 * 60.0
+	if "enter" in OS.get_cmdline_user_args():
+		await _enter_test(); return
+	if "drains" in OS.get_cmdline_user_args():
+		await _drains_test(); get_tree().quit(); return
+	if "hatch" in OS.get_cmdline_user_args():
+		await _hatch_test(); get_tree().quit(); return
 	if "save" in OS.get_cmdline_user_args():
 		await _save_test(); get_tree().quit(); return
 	if "gear" in OS.get_cmdline_user_args():
@@ -1102,3 +1115,106 @@ func _phone_test() -> void:
 	await _shot("phone-11-map-zoomed")
 	await _tap(Vector2(vs.x - 80, 90))   # Close map
 	print("map closed ", not main.hud.map.visible)
+
+## The storm drains (drains.gd): every room, the Glow Pool's mutants, the Geiger needle, the King waking up.
+##   godot --path . res://tools/shots.tscn -- <dir> drains
+func _drains_test() -> void:
+	var S := Game.S
+	Game.S.min = 22 * 60.0; Game.S.bait_tip = true; Game.S.sneak_lesson = true
+	main.hud.shop.close()
+	var f: Fishing = main.fishing
+	print("level ", Town.level, " tiles open ", Town.tile.count(0) , " regions 30/31/32: ", f.regtiles.get(30, []).size(), "/", f.regtiles.get(31, []).size(), "/", f.regtiles.get(32, []).size())
+	await _wait(30)
+	_view(Drains.START + Vector2(0, 2.5), -PI / 2, 0.25, -0.2, 6.0); await _wait(30); await _shot("dr-1-entry-shaft")
+	print("prompt at ladder: ", main.hud._idle_prompt() if Drains.near_ladder(main.player.tile_pos()) else "(not near)")
+	_view(Vector2(10.5, 13.6), 0.0, 0.0, -0.18, 6.5); await _wait(30); await _shot("dr-2-interceptor")
+	_view(Vector2(36.5, 18.6), 0.0, -0.35, -0.25, 7.0); await _wait(30); await _shot("dr-3-interceptor-catwalk")
+	_view(Vector2(58.0, 13.4), 0.0, 0.0, -0.3, 7.0); await _wait(30); await _shot("dr-4-junction")
+	_view(Vector2(62.8, 40.0), PI / 2, 0.0, -0.3, 7.0); await _wait(30); await _shot("dr-5-to-glow-pool")
+	_view(Vector2(60.0, 49.0), PI / 2, 0.3, -0.45, 7.5); await _wait(40)
+	print("geiger at glow pool: ", Drains.geiger(main.player.tile_pos(), f))
+	await _shot("dr-6-glow-pool")
+	_view(Vector2(84.0, 18.6 - 2.5), 0.0, 0.0, -0.2, 6.5); await _wait(30); await _shot("dr-7-service-tunnel")
+	var pil := 0
+	for y in range(30, 64):
+		for x in range(72, 110): if Town.t_at(x, y) == Town.T.BLD and Drains.open_t(x + 1, y) and Drains.open_t(x - 1, y): pil += 1
+	print("cistern pillars ", pil)
+	_view(Vector2(90.0, 34.5), PI / 2, 0.15, -0.12, 7.5); await _wait(30); await _shot("dr-8-cistern")
+	_view(Vector2(80.5, 56.5), -0.5, 0.0, -0.1, 6.5); await _wait(30); await _shot("dr-8b-cistern-from-pipe")
+	# three mutants: the King wakes and comes up
+	for i in 3: main._drains_catch({ "n": "Glowing Bass", "mutant": true })
+	print("tonight ", Drains.tonight(), " awake ", Drains.king_awake())
+	await _wait(5)
+	main._drains_update(0.1); await _wait(5)
+	var king = null
+	for sh in f.shadows: if sh.fish.n == Drains.KING: king = sh
+	print("king shadow: ", king != null, " pos ", king.pos if king else null)
+	if king: king.pos = Drains.CIS + Vector2(-2, -4); king.goal = king.pos
+	_view(Drains.CIS + Vector2(-1.5, -7.6), PI / 2, 0.1, -0.5, 7.5); await _wait(30)
+	print("geiger at cistern: ", Drains.geiger(main.player.tile_pos(), f))
+	await _shot("dr-9-king-awake")
+	# cast at the cistern
+	f.start_cast(); await _wait(6)
+	var want: float = (f.tgt.pos as Vector2).distance_to(f.ppos())
+	f.power = (want - Fishing.MINR) / (f.reach() - Fishing.MINR); f.green = f.power
+	print("cistern cast from ", f.ppos(), " at ", f.tgt.pos, " power ", f.power)
+	f.release_cast(); await _wait(20)
+	print("cistern cast: bob ", f.bob, " spot ", f.spot, " state ", f.state)
+	await _shot("dr-10-cistern-cast")
+	f.cancel()
+	# the King on the catch card
+	main._on_landed({ "n": Drains.KING, "w": 187.0, "value": 3000, "spot": 32, "legend": true, "junk": false, "release": false, "note": Game.spots[32].fish[-1].note, "mutant": true, "record": true, "pull": 1.0, "fish": Game.spots[32].fish[-1] })
+	await _wait(20); await _shot("dr-11-king-card")
+	main._keep_catch(); await _wait(5)
+	print("after king: ", Drains.tonight(), " news ", S.news[0])
+	# the map down here
+	main._toggle_map(); await _wait(10); await _shot("dr-12-map"); main.hud.map.close()
+	# 5:31 AM: the second siren
+	Game.S.min = float(Game.S.day) * 1440.0 + 5.52 * 60.0
+	main._drains_update(0.1); await _wait(10); await _shot("dr-13-siren")
+
+## The hatch in Port Mullet, at night, with and without the gear.
+func _hatch_test() -> void:
+	Game.S.min = 22 * 60.0; Game.S.bait_tip = true; Game.S.sneak_lesson = true
+	main.hud.shop.close()
+	_view(Drains.HATCH + Vector2(0, -1.0), PI / 2, 0.3, -0.5, 6.0); await _wait(40)
+	print("no gear: ", main.hud._idle_prompt())
+	await _shot("dh-1-hatch-no-gear")
+	for g in ["flashlight", "waders", "prybar"]: Game.S.gear[g] = true
+	await _wait(5)
+	print("gear, night: ", main.hud._idle_prompt())
+	await _shot("dh-2-hatch-night")
+	Game.S.min = 12 * 60.0; await _wait(5)
+	print("gear, noon: ", main.hud._idle_prompt())
+	_view(Drains.HATCH + Vector2(0, -1.0), PI / 2, 0.3, -0.6, 5.0); await _wait(20)
+	await _shot("dh-3-hatch-day")
+
+## Down the hatch, the arrival page, up the ladder, then the 6 AM flush (each one reloads the scene).
+func _enter_test() -> void:
+	var step := int(Game.S.get("enter_step", 0))
+	Game.S.enter_step = step + 1
+	print("enter step ", step, " level ", Town.level, " at ", main.player.tile_pos(), " drains_in '", Game.S.get("drains_in", ""), "' clock ", Game.clock_text())
+	match step:
+		0:
+			Game.S.bait_tip = true; Game.S.sneak_lesson = true; main.hud.shop.close()
+			print("prompt: ", main.hud._idle_prompt())
+			main._enter_drains()
+		1:
+			await _wait(20); await _shot("de-1-arrival-page")
+			main.hud.shop.close(); await _wait(5)
+			print("at ladder? ", Drains.near_ladder(main.player.tile_pos()), " prompt: ", main.hud._idle_prompt())
+			var m0: float = Game.S.min
+			await _wait(60)
+			print("clock moved ", Game.S.min - m0, " game minutes in 60 frames")
+			main._leave_drains()
+		2:
+			await _wait(20); await _shot("de-2-back-up")
+			main._enter_drains()
+		3:
+			await _wait(5); main.hud.shop.close()
+			Game.S.min = float(Game.S.day) * 1440.0 + 6.01 * 60.0
+			await _wait(10)
+		4:
+			await _wait(20); await _shot("de-3-flushed")
+			print("cooler after flush: ", Game.S.cooler.size(), " lost ", Game.S.get("flush_lost", ""))
+			get_tree().quit()

@@ -42,6 +42,7 @@ static func _picture() -> Image:
 			else: c = Color("#86b85a")
 			if t == Town.T.TREE or t == Town.T.BUSH: c = Color("#5f9a48")
 			if t == Town.T.FENCE or t == Town.T.HWALL or t == Town.T.WALL: c = c.darkened(0.25)
+			if Drains.on() and t == Town.T.BLD: c = Color("#2e302c")      # solid ground round the storm drains' tunnels
 			img.set_pixel(x, y, c)
 	for b in Town.buildings:
 		var c := Color(b.color).darkened(0.08)
@@ -155,7 +156,8 @@ func _draw() -> void:
 		draw_circle(c, isz * 0.35, SPOT_BLUE)
 		if zoom >= 1.6: _text("%s  %d/%d" % [sp[2], pr.x, pr.y], c + Vector2(0, isz + 13), 12, SPOT_BLUE.darkened(0.3))
 	# Lou's, the marina and home
-	for pl in (PLACES if Town.level == 0 else [["Calder River Outfitters", Places.OUTFITTER + Vector2(0, -1.5)], ["Riverview Motor Inn", Places.MOTEL + Vector2(0, -1.5)]]):
+	var places: Array = PLACES if Town.level == 0 else [["Ladder up to 4th St", Drains.LADDER + Vector2(0, 1.0)]] if Drains.on() else [["Calder River Outfitters", Places.OUTFITTER + Vector2(0, -1.5)], ["Riverview Motor Inn", Places.MOTEL + Vector2(0, -1.5)]]
+	for pl in places:
 		var c: Vector2 = o + pl[1] * kk
 		draw_rect(Rect2(c - Vector2(isz, isz), Vector2(isz, isz) * 2), SHOP_RED)
 		draw_rect(Rect2(c - Vector2(isz, isz), Vector2(isz, isz) * 2), Color.WHITE, false, 2.0)
@@ -178,11 +180,12 @@ func _draw() -> void:
 		var pc: Vector2 = o + Crafting.spots[i][0] * kk
 		var sr := isz * 0.7
 		draw_colored_polygon(PackedVector2Array([pc + Vector2(0, -sr), pc + Vector2(sr * 0.3, -sr * 0.3), pc + Vector2(sr, 0), pc + Vector2(sr * 0.3, sr * 0.3), pc + Vector2(0, sr), pc + Vector2(-sr * 0.3, sr * 0.3), pc + Vector2(-sr, 0), pc + Vector2(-sr * 0.3, -sr * 0.3)]), Color("#f2b134"))
-	var wb: Vector2 = o + Crafting.BENCH * kk
-	draw_rect(Rect2(wb - Vector2(isz, isz) * 0.6, Vector2(isz, isz) * 1.2), Color("#9a6a3f"))
-	if zoom >= 1.6: _text("Workbench", wb + Vector2(isz + 3, isz + 8), 12, Color("#7a4f2c"), false)
+	if Town.level == 0:
+		var wb: Vector2 = o + Crafting.BENCH * kk
+		draw_rect(Rect2(wb - Vector2(isz, isz) * 0.6, Vector2(isz, isz) * 1.2), Color("#9a6a3f"))
+		if zoom >= 1.6: _text("Workbench", wb + Vector2(isz + 3, isz + 8), 12, Color("#7a4f2c"), false)
 	# the boats you left somewhere
-	var pk := Boats.parked()
+	var pk := Boats.parked() if not Drains.on() else {}
 	for kind in pk:
 		if not Game.S.gear.has(kind) or (Game.S.boat and Game.S.boat_kind == kind): continue
 		var v: Array = pk[kind]

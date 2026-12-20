@@ -14,6 +14,8 @@ var weather: Weather
 var traffic: Traffic
 var folk: Townsfolk
 var harbor: Harbor
+var drains: Drains        # the storm drains' tunnels, when you're down there (the bonus level)
+var king_note := 0.0      # the Drain King's rumbles, a little apart
 var wet_t := 0.0
 var wet := 0.0       # how wet the streets are (Weather.wetness), checked twice a second
 var mist := 0.0
@@ -48,6 +50,8 @@ func _ready() -> void:
 	lous = Lous.new(); add_child(lous); lous.build(town)
 	boats = Boats.new(); add_child(boats); boats.build()
 	drain = Drain.new(); add_child(drain); drain.build(town)
+	if Drains.on(): drains = Drains.new(); add_child(drains); drains.build(town)
+	Sound.under = Drains.on()
 	parts = Parts3D.new(); add_child(parts); parts.build()
 	weather = Weather.new(); add_child(weather)
 	player = Player.new(); add_child(player)
@@ -109,6 +113,9 @@ func _apply_quality() -> void:
 
 func _welcome() -> void:
 	if Game.S.get("coach_in", false): _coach_arrival(); return
+	if Game.S.get("drains_in", "") != "": _drains_arrival(); return
+	if Drains.on():
+		hud.say("Back down in the storm drains. The ladder up to 4th St is in the entry shaft. The city flushes the tunnels at 6 AM.", 6.0); return
 	if Town.level == 1 and Game.S.has("x"):
 		hud.say("Welcome back to Ironwater. Day %d, %s in your pocket and %d in the cooler." % [Game.S.day, Game.money(Game.S.cash), Game.S.cooler.size()]); return
 	if Game.S.has("x"):
@@ -256,7 +263,7 @@ func _show_title() -> void:
 	hud.visible = false
 	player.process_mode = Node.PROCESS_MODE_DISABLED
 	var pond := Vector2(14.0, 16.0)
-	for sp in MapView.spots(): if sp[0] == (26 if Town.level == 1 else 1): pond = sp[1]
+	for sp in MapView.spots(): if sp[0] == ([1, 26, Drains.GLOW][Town.level]): pond = sp[1]
 	title.setup_camera(self, Town3D.w3(pond.x, pond.y))
 	title.closed.connect(_title_closed)
 
@@ -402,7 +409,7 @@ func _watch_hint() -> void:
 ## Lou's gear at work: the flashlight and waders in the storm drain, the grate, and the Geiger counter.
 func _gear_fx(dt: float) -> void:
 	var pp := player.tile_pos()
-	var in_drain := Drain.inside(pp)
+	var in_drain := Drain.inside(pp) or Drains.on()
 	player.set_gear(Game.S.gear.has("flashlight") and (in_drain or Game.darkness() > 0.3), in_drain and Game.S.gear.has("waders"))
 	# the lamp's pool on the water, a couple of metres in front of you
 	town.water_mat.set_shader_parameter("lamp", player.flashlight.light_energy / 3.0 if player.flashlight.visible else 0.0)
@@ -414,7 +421,17 @@ func _gear_fx(dt: float) -> void:
 		if now - grate_seen > 20.0: grate_seen = now; hud.say(Drain.block_reason(), 6.0)
 	# the Geiger counter ticks near the power station's warm outflow (and the glowing things in it)
 	hud.cpm = 0.0
-	if Game.S.gear.has("geiger"):
+	hud.geiger_dir = NAN
+	if Game.S.gear.has("geiger") and Drains.on():
+		# down here it reads the mutants in the water, and points to the strongest
+		var g := Drains.geiger(pp, fishing)
+		hud.cpm = g[0]
+		if float(g[2]) > 25.0: hud.geiger_dir = float(g[1])
+		geiger_t -= dt
+		if geiger_t <= 0.0:
+			geiger_t = randf_range(0.2, 1.8) * 60.0 / maxf(hud.cpm, 1.0) * 6.0
+			Sound.play("ui_click", lerpf(-26.0, -10.0, clampf(hud.cpm / 1500.0, 0.0, 1.0)), 0.3)
+	elif Game.S.gear.has("geiger"):
 		var d := 99.0
 		for dy in range(-8, 9, 2):
 			for dx in range(-8, 9, 2):
@@ -457,6 +474,7 @@ func _ride_keys(f: Fishing) -> void:
 
 func _toggle_boat() -> void:
 	if fishing.state != "idle" or hud.card_open(): return
+	if Drains.on(): hud.say("No room for a boat down here. Fish from the ledges."); return
 	var m := player.toggle_boat()
 	if m == "" and not player.in_boat() and player.fetch_spot() != null: m = player.fetch_boat()
 	if m != "":
@@ -590,6 +608,16 @@ func _apply_time(dt: float) -> void:
 	var fl := Game.flood_level()
 	town.flood.visible = fl > 0.0
 	if fl > 0.0: town.flood.position.y = Town3D.FLOOD_Y * fl - 0.002
+	if Drains.on(): _drains_env()
+
+## Down in the storm drains: no sun or sky, only the lamps, the glow and your flashlight, in a damp haze.
+func _drains_env() -> void:
+	sun.visible = false
+	env.background_mode = Environment.BG_COLOR; env.background_color = Color("#020403")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("#7f9a88"); env.ambient_light_energy = 0.2
+	env.fog_light_color = Color("#101a15"); env.fog_density = 0.012; env.fog_height_density = 0.0; env.fog_sky_affect = 0.0
+	env.tonemap_exposure = 1.35
+	town.water_mat.set_shader_parameter("night", 0.6); town.water_mat.set_shader_parameter("rain", 0.0)
 
 ## Saves the game, with where you're standing (only when you're not mid-cast, so you never load up
 ## holding a fish that isn't there).
@@ -617,6 +645,7 @@ func _new_game() -> void:
 func _on_landed(c: Dictionary) -> void:
 	catch_c = c
 	Story.on_catch(c)
+	if Drains.on(): _drains_catch(c)
 	var worn := Crafting.wear(c)
 	hud.show_catch(c)
 	if worn != "": hud.say(worn, 6.0)
@@ -667,7 +696,7 @@ func _process(dt: float) -> void:
 		boats.update(); traffic.update(dt); folk.update(dt); wild.update(dt); harbor.update(dt); lous.update(dt, player.global_position)
 		return
 	var cam := get_viewport().get_camera_3d()
-	weather.update(dt, cam.global_position if cam else player.global_position, player.global_position, lous.inside(player.tile_pos()) or Drain.inside(player.tile_pos()))
+	weather.update(dt, cam.global_position if cam else player.global_position, player.global_position, lous.inside(player.tile_pos()) or Drain.inside(player.tile_pos()) or Drains.on())
 	var f := fishing
 	boats.update()
 	traffic.update(dt)
@@ -677,17 +706,18 @@ func _process(dt: float) -> void:
 	drain.update()
 	parts.update(dt)
 	_gear_fx(dt)
+	if drains: _drains_update(dt)
 	lous.update(dt, player.global_position)
 	reset_t -= dt
 	Game.save_t += dt
 	if Game.save_t >= 30.0 and f.state == "idle" and not hud.card_open(): _save()
 	# inside Lou's the camera stays close, under the ceiling
-	player.max_dist = 4.5 if lous.inside(player.tile_pos()) or Drain.inside(player.tile_pos()) else 99.0
+	player.max_dist = 4.5 if lous.inside(player.tile_pos()) or Drain.inside(player.tile_pos()) else 7.5 if Drains.on() else 99.0
 	if not hud.shop.visible and not hud.card_open() and not hud.map.visible:
 		guards.update(dt)
 		_watch_hint()
 		ach_t += dt
-		if ach_t > 1.0: ach_t = 0.0; Story.check_ach()
+		if ach_t > 1.0: ach_t = 0.0; Story.check_ach(); _drains_rumor()
 		_park()
 	if hud.map.visible:
 		player.locked = true
@@ -725,6 +755,8 @@ func _process(dt: float) -> void:
 			elif not player.in_boat() and Places.at_oldtimer(player.tile_pos(), player.face): _talk_oldtimer()
 			elif not player.in_boat() and Places.at_rosa(player.tile_pos(), player.face): _talk_rosa()
 			elif not player.in_boat() and Places.stop_near(player.tile_pos()) >= 0: _open_coach(Places.stop_near(player.tile_pos()))
+			elif Drains.near_hatch(player.tile_pos()) and not player.in_boat(): _enter_drains()
+			elif Drains.near_ladder(player.tile_pos()): _leave_drains()
 			elif f.manhole_near() >= 0: f.start_manhole(f.manhole_near())
 			elif f.near_water():
 				# put the rod back together first, if it's in two pieces
@@ -749,3 +781,107 @@ func _process(dt: float) -> void:
 		"reel": f.pull = int(signf(input.x)) if absf(input.x) > 0.3 else 0
 	player.locked = f.state != "idle"
 	f.update(dt)
+
+# ---------- the storm drains (the bonus level: drains.gd) ----------
+## Climbing down the drain-access hatch in front of the storm drain, at night, with the gear.
+func _enter_drains() -> void:
+	var why := Drains.hatch_block()
+	if why != "": hud.say(why, 7.0); return
+	_change_level(2, Drains.START, PI / 2, "down")
+
+## Up the ladder and out through the hatch onto the apron in front of the storm drain.
+func _leave_drains() -> void:
+	_change_level(0, Drains.HATCH + Vector2(0, -1.1), -PI / 2, "up")
+
+## Off to another map: the game is saved there and the scene reloaded, as with the coach.
+func _change_level(lv: int, p: Vector2, face: float, how: String) -> void:
+	fishing.cancel(); hud.close_card(); catch_c = {}
+	player.set_ride("")
+	Game.S.boat = false
+	Game.S.level = lv
+	Game.S.x = p.x; Game.S.y = p.y; Game.S.face = face
+	Game.S.drains_in = how
+	Sound.play("clunk", -2.0)
+	Game.save_game()
+	Game.skip_title = true
+	get_tree().reload_current_scene()
+
+func _drains_arrival() -> void:
+	var how := String(Game.S.drains_in)
+	Game.S.drains_in = ""
+	Game.save_game()
+	if how == "up": hud.say("You heave the hatch back over the hole. Fresh air. Port Mullet never smelled so good.", 6.0); return
+	if how == "flushed": _flushed_page(); return
+	Drains.tonight()
+	if Game.S.get("drains_seen", false):
+		hud.say("Down the ladder into the dark. The ladder back up is right behind you. The city flushes the tunnels at 6 AM.", 6.0); return
+	Game.S.drains_seen = true; Game.save_game()
+	hud.shop.show_page([["h3", "Under Port Mullet · the storm drains · %s" % Game.clock_text()], ["h2", "\"Who turned off the sun?\""],
+		["p", "The ladder drops you into the old storm sewer: miles of 1931 concrete tunnel with water running down the middle. Your flashlight is the brightest thing for a long way."],
+		["sub", "The Main Interceptor runs east to the Junction. South of it the water glows green: that's the Glow Pool, where the mutants breed, and a Geiger counter from Lou's points the way to them. East along the dry service tunnel is the old overflow cistern."],
+		["sub", "Sewer crews say something enormous lives in the cistern. Catch three mutants in one night and it comes up to feed."],
+		["sub", "Climb back up the ladder before 6 AM, when the city flushes the tunnels. Time drags down here: you have the whole night."]], "Into the dark")
+
+## Every frame down there: the lamps, the 6 AM flush and its warnings, and the Drain King.
+func _drains_update(dt: float) -> void:
+	drains.update(dt, player.tile_pos())
+	var h := Game.hour()
+	var tn := Drains.tonight()
+	# the warning sirens before the flush
+	for w in [[5.0, "w1", "A siren whoops somewhere up the tunnel. The city flushes the drains at 6 AM: one hour."], [5.5, "w2", "Second siren. The water's starting to rise. Half an hour to get up the ladder."],
+			[5.85, "w3", "The water's roaring now. Get to the ladder!"]]:
+		if h >= w[0] and h < Drains.FLUSH and not tn.get(w[1], false):
+			tn[w[1]] = true; Sound.play("alert", -4.0); hud.say(w[2], 7.0)
+	if h >= Drains.FLUSH and h < Drains.OPEN_FROM and not hud.card_open() and not hud.shop.visible: _flush(); return
+	# the King, rumbling under the cistern once he's awake, and gone back down once he's been caught
+	if not Drains.king_awake():
+		for sh in fishing.shadows: if sh.fish.get("boss", false) and not sh.hooked: sh.leaving = true
+	else:
+		fishing.summon(Drains.CISTERN, Drains.KING)
+		king_note -= dt
+		if king_note <= 0.0:
+			king_note = 40.0
+			if player.tile_pos().distance_to(Drains.CIS) > 18.0: hud.say("A deep rumble rolls down the tunnels from the cistern. The Drain King is up and feeding.", 5.0)
+
+## A mutant caught down here counts toward waking the King.
+func _drains_catch(c: Dictionary) -> void:
+	var tn := Drains.tonight()
+	if c.n == Drains.KING:
+		tn.caught = true; tn.king = false
+		Game.S.stats.king = int(Game.S.stats.get("king", 0)) + 1
+		return
+	if not c.get("mutant", false) or tn.king or tn.caught: return
+	tn.mutants = int(tn.mutants) + 1
+	if int(tn.mutants) >= Drains.KING_AFTER:
+		tn.king = true
+		Sound.play("legend", -2.0)
+		hud.say("The whole tunnel shudders. Something huge just turned over in the King's Cistern, east down the service tunnel. The Drain King is awake.", 8.0)
+	else:
+		hud.say("Mutants tonight: %d of %d. Something in the cistern is stirring." % [int(tn.mutants), Drains.KING_AFTER], 5.0)
+
+## 6 AM down in the drains: the flush washes you out through the storm drain culvert. You lose a fish.
+func _flush() -> void:
+	var lost := ""
+	for i in range(Game.S.cooler.size() - 1, -1, -1):
+		var c: Dictionary = Game.S.cooler[i]
+		if not c.get("legend", false):
+			lost = c.n; Game.S.cooler.remove_at(i); break
+	Game.S.flush_lost = lost
+	Game.S.min += 30.0
+	Game.S.stats.flushed = int(Game.S.stats.get("flushed", 0)) + 1
+	_change_level(0, Vector2(47.5, 68.0), -PI / 2, "flushed")
+
+func _flushed_page() -> void:
+	var lost := String(Game.S.get("flush_lost", ""))
+	Sound.play("splash", 2.0, 0.0)
+	hud.shop.show_page([["h3", "The 6 AM flush"], ["h2", "\"Whoooosh.\""], ["quote", "A wall of water comes down the Main Interceptor and takes you with it."],
+		["p", "You go round the Junction twice, down a pipe you didn't know was there, and out through the storm drain culvert under the office park, half an hour later and very clean. " +
+			("Your %s washed out of the cooler on the way." % lost if lost != "" else "Your cooler was empty, so nothing got away.")],
+		["sub", "Climb the ladder in the entry shaft before 6 AM. Sirens go off at 5 and 5:30."]], "Wring out your hat")
+
+## Once you have everything it takes to get down there, the Gazette lets slip that something's in the drains.
+func _drains_rumor() -> void:
+	if Town.level != 0 or Game.S.get("drains_news", false): return
+	for g in ["prybar", "flashlight", "waders"]: if not Game.S.gear.has(g): return
+	Game.S.drains_news = true
+	Game.add_news("Sewer Crews Report 'Glowing Things' Under Office Park; City Says Stay Out of the Storm Drains After Dark")

@@ -66,6 +66,7 @@ static func look(rng: RandomNumberGenerator) -> Dictionary:
 	return o
 
 func setup() -> void:
+	if Drains.on(): return   # nobody else is down in the storm drains
 	var rng := RandomNumberGenerator.new(); rng.seed = 20261205
 	for i in COUNT:
 		var w := Walker.new()
@@ -199,6 +200,7 @@ static func _fishing_now(a: Dictionary, h: float) -> bool:
 	return h >= (5.5 if a.early else 8.0) and h < (21.5 if a.late else 18.5)
 
 func update(dt: float) -> void:
+	if Drains.on(): return
 	dt = minf(dt, 0.05)
 	t += dt
 	var pp := player.tile_pos()

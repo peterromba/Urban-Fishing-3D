@@ -31,6 +31,7 @@ var toast_q: Array = []
 var toast_t := 0.0
 var font_big := 30
 var cpm := 0.0         # the Geiger counter's reading, 0 when you don't have one
+var geiger_dir := NAN  # in the storm drains: which way the strongest reading is (tile-plane angle), or NAN
 
 func _ready() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -47,7 +48,7 @@ func _ready() -> void:
 	meter = Control.new(); meter.set_anchors_preset(Control.PRESET_FULL_RECT); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	meter.draw.connect(_draw_meter); root.add_child(meter)
 	_build_card(root)
-	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nK   launch or land your kayak or skiff at a canal, the river or the bay\n    (Lou sells the kayak, the marina on the bay sells the skiff)\nF on a manhole cover (with Lou's pry bar)   fish the sewer from the street\nThe storm drain grate needs a flashlight and waders from Lou's\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal (again for the Gazette, again for the Wall of Fame) · M   map\nC   camera lock (the camera follows behind you) · H   this help\nF10 twice   start a new game (the game saves by itself)")
+	help = _panel(root, "Controls\n\nWASD / left stick   walk (Shift to run)\nMouse / right stick   look around (click to grab the mouse, Esc to let go)\nScroll   zoom\n\nF / Space / A   cast, then cast again at the right power\n    WASD while aiming   move the cast marker\n    Hold F   reel in · A / D   twitch the lure\n    Strike (F) when the bobber goes under\n    In the fight: hold F to reel, ease off when it jumps or runs,\n    A / D to pull against it, F to lift it out at the end\nBackspace   reel your line in\nB   switch bait\nF at Lou's counter   sell your catch, buy gear, Lou's orders and the story\nK   launch or land your kayak or skiff at a canal, the river or the bay\n    (Lou sells the kayak, the marina on the bay sells the skiff)\nF on a manhole cover (with Lou's pry bar)   fish the sewer from the street\nThe storm drain grate needs a flashlight and waders from Lou's\nThe hatch in front of it goes down to the storm drains at night (pry bar too)\nGuards: stay out of their yellow cones. Bushes hide you; a disguise from Lou's\n    gets you past some by day. Fishing in front of them gives you away.\nJ   journal (again for the Gazette, again for the Wall of Fame) · M   map\nC   camera lock (the camera follows behind you) · H   this help\nF10 twice   start a new game (the game saves by itself)")
 	help.visible = false   # the Controls page in the menu (H) took over from this
 	journal = _panel(root, "")
 	journal_text = journal.get_child(0)
@@ -295,6 +296,17 @@ func _draw_geiger(vs: Vector2) -> void:
 	meter.draw_string(font, scr.position + Vector2(6, 21), "%d CPM" % roundi(cpm), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#c8402a") if hot else Color("#22313a"))
 	var dose := float(Game.S.dose)
 	meter.draw_string(font, r.position + Vector2(12, 60), "Dose %.1f%s" % [dose, "  (waders ½)" if Game.S.gear.has("waders") else ""], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#22313a"))
+	# down in the storm drains a needle points to the strongest reading, turned to match the camera
+	if not is_nan(geiger_dir) and fishing and fishing.player:
+		var c := Vector2(r.end.x + 34, r.position.y + 35)
+		meter.draw_circle(c, 30, Color("#f2c230")); meter.draw_arc(c, 30, 0, TAU, 32, Color("#22313a"), 3)
+		meter.draw_circle(c, 23, Color("#c9d6b0"))
+		var cam_a: float = fishing.player.cam_fwd().angle()
+		var a := geiger_dir - cam_a - PI / 2
+		var tipv := c + Vector2.from_angle(a) * 20.0
+		var side := Vector2.from_angle(a + PI / 2) * 6.0
+		meter.draw_colored_polygon(PackedVector2Array([tipv, c - Vector2.from_angle(a) * 6.0 + side, c - Vector2.from_angle(a) * 6.0 - side]), Color("#c8402a"))
+		meter.draw_circle(c, 3, Color("#22313a"))
 
 ## What you can do standing (or floating) here.
 func _idle_prompt() -> String:
@@ -304,6 +316,10 @@ func _idle_prompt() -> String:
 	if not pl.in_boat() and Parts3D.at_bench(p): return "[F] Workbench: make lures"
 	var part := Crafting.near(p) if not pl.in_boat() else -1
 	if part >= 0: return "[F] Pick up the %s" % Crafting.PARTS[Crafting.spots[part][1]].to_lower()
+	if Drains.near_hatch(p) and not pl.in_boat():
+		var why := Drains.hatch_block()
+		return "[F] Climb down the drain-access hatch (nights, 9 PM to 5 AM)" if why == "" else why
+	if Drains.near_ladder(p): return "[F] Climb the ladder up to 4th St"
 	if fishing.manhole_near() >= 0: return "[F] Fish the manhole    [B] Bait" if Game.S.gear.has("prybar") else "A manhole. The cover's too heavy: Lou sells a pry bar."
 	if not pl.in_boat() and Town.level == 0 and p.distance_to(Boats.MARINA_DOOR) < 1.5: return "[F] Marina counter"
 	if not pl.in_boat():
@@ -317,7 +333,8 @@ func _idle_prompt() -> String:
 		var st := Places.stop_near(p)
 		if st >= 0: return "[F] Bus stop, %s: the bus and the coach to %s" % [Places.stops()[st][0], Town.NAMES[1 - Town.level]]
 	var k := ""
-	if pl.in_boat():
+	if Drains.on(): pass
+	elif pl.in_boat():
 		if pl.beach_spot() != null: k = "    [K] Get out"
 	else:
 		var l = pl.launch_spot()
